@@ -91,9 +91,17 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
     app->setQuitOnLastWindowClosed(false);
     app->setAttribute(Qt::AA_SynthesizeTouchForUnhandledMouseEvents, true);
 
-    BrowserService *service = new BrowserService(app.data());
+    BrowserService *service = nullptr;
+    BrowserUIService *uiService = nullptr;
+
+    // Web apps run inside the browser's sailjail sandbox, where only the
+    // browser itself may own its D-Bus names
+    if (!BrowserAppInfo::webApp()) {
+        service = new BrowserService(app.data());
+    }
+
     // Handle command line launch
-    if (!service->registered()) {
+    if (service && !service->registered()) {
 
         QDBusMessage message;
         if (app->arguments().contains("-dumpMemory")) {
@@ -125,7 +133,9 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
         return 0;
     }
 
-    BrowserUIService *uiService = new BrowserUIService(app.data());
+    if (service) {
+        uiService = new BrowserUIService(app.data());
+    }
 
     QString translationPath("/usr/share/translations/");
     QTranslator engineeringEnglish;
@@ -139,11 +149,11 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
     //% "Browser"
     view->setTitle(qtTrId("sailfish-browser-ap-name"));
 
-    if (BrowserAppInfo::webApp()) {
-        app->setApplicationName(QStringLiteral("webapp-") + BrowserAppInfo::webAppId());
-    } else {
-        app->setApplicationName(QStringLiteral("browser"));
-    }
+    // A web app's data and cache live in its own folder inside the browser's
+    // sandboxed locations, and the engine writes its one-time profile
+    // preferences per folder: "browser/webapps/<id>"
+    app->setApplicationName(BrowserAppInfo::webAppLocation(QStringLiteral("browser"),
+                                                           BrowserAppInfo::webAppId()));
     app->setOrganizationName(QStringLiteral("org.sailfishos"));
 
     const char *uri = "Sailfish.Browser";
@@ -177,12 +187,18 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
     qmlRegisterSingletonType<SearchEngineModel>(uri, 1, 0, "SearchEngineModel", search_model_factory);
 
     Browser *browser = new Browser(view.data(), DEPLOYMENT_PATH, app.data());
-    browser->connect(service, &BrowserService::openUrlRequested,
-                     browser, &Browser::openUrl);
-    browser->connect(service, &BrowserService::activateNewTabViewRequested,
-                     browser, &Browser::openNewTabView);
-    browser->connect(service, &BrowserService::dumpMemoryInfoRequested,
-                     browser, &Browser::dumpMemoryInfo);
+    if (service) {
+        browser->connect(service, &BrowserService::openUrlRequested,
+                         browser, &Browser::openUrl);
+        browser->connect(service, &BrowserService::activateNewTabViewRequested,
+                         browser, &Browser::openNewTabView);
+        browser->connect(service, &BrowserService::dumpMemoryInfoRequested,
+                         browser, &Browser::dumpMemoryInfo);
+        browser->connect(service, &BrowserService::cancelTransferRequested,
+                         browser, &Browser::cancelDownload);
+        browser->connect(service, &BrowserService::restartTransferRequested,
+                         browser, &Browser::restartDownload);
+    }
 
     if (uiService) {
         browser->connect(uiService, &BrowserUIService::openUrlRequested,
@@ -195,10 +211,6 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
                         browser, &Browser::showChrome);
     }
 
-    browser->connect(service, &BrowserService::cancelTransferRequested,
-                     browser, &Browser::cancelDownload);
-    browser->connect(service, &BrowserService::restartTransferRequested,
-                     browser, &Browser::restartDownload);
     browser->load();
     return app->exec();
 }

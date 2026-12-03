@@ -25,6 +25,7 @@ namespace BrowserAppInfo
     QString webAppId();
     QString webAppId(const QUrl &url);
     QString profileName();
+    QString webAppLocation(const QString &base, const QString &webAppId);
 };
 
 #endif // BROWSERAPPINFO_H

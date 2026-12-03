@@ -56,16 +56,10 @@ QString BrowserAppInfo::webAppUrl(const QStringList &arguments)
     return QString();
 }
 
+// Empty when not running as a web app
 QString BrowserAppInfo::webAppId()
 {
-    static QString id;
-    static bool computed = false;
-
-    if (!computed) {
-        id = webAppId(QUrl(webAppUrl()));
-        computed = true;
-    }
-
+    static const QString id = webApp() ? webAppId(QUrl(webAppUrl())) : QString();
     return id;
 }
 
@@ -88,11 +82,12 @@ QString BrowserAppInfo::profileName()
         return arguments.at(index + 1);
     }
 
-    // Auto-isolate webapp profiles
-    if (webApp()) {
-        return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-               + QStringLiteral("/webapps/") + webAppId();
-    }
-
+    // Web apps get their own location through the application name, see main()
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+// Web apps keep their data apart under the browser's own, sandboxed location
+QString BrowserAppInfo::webAppLocation(const QString &base, const QString &webAppId)
+{
+    return webAppId.isEmpty() ? base : base + QStringLiteral("/webapps/") + webAppId;
 }

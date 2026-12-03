@@ -12,7 +12,6 @@
 
 #include "browserservice.h"
 #include "browserservice_p.h"
-#include "browserappinfo.h"
 #include "declarativewebcontainer.h"
 #include "logging.h"
 
@@ -46,14 +45,6 @@ BrowserService::BrowserService(QObject * parent)
             || !connection.registerService(serviceName())) {
         m_registered = false;
     }
-    if (BrowserAppInfo::webApp()) {
-        if (m_registered) {
-            qCInfo(lcWebAppLog) << "Registered D-Bus service" << serviceName() << "at /";
-        } else {
-            qCWarning(lcWebAppLog) << "Could not register D-Bus service" << serviceName() << "at /"
-                                   << connection.lastError().message();
-        }
-    }
 }
 
 bool BrowserService::registered() const
@@ -63,9 +54,6 @@ bool BrowserService::registered() const
 
 QString BrowserService::serviceName() const
 {
-    if (BrowserAppInfo::webApp()) {
-        return QStringLiteral("org.sailfishos.browser.webapp.w") + BrowserAppInfo::webAppId();
-    }
     return QStringLiteral("org.sailfishos.browser");
 }
 
@@ -157,16 +145,8 @@ BrowserUIService::BrowserUIService(QObject *parent)
     new UIServiceDBusAdaptor(this);
     QDBusConnection connection = QDBusConnection::sessionBus();
     if (!connection.registerObject("/ui", this) ||
-            !connection.registerService(serviceName())) {
+            !connection.registerService(SailfishBrowserUiService)) {
         d->registered = false;
-    }
-    if (BrowserAppInfo::webApp()) {
-        if (d->registered) {
-            qCInfo(lcWebAppLog) << "Registered D-Bus service" << serviceName() << "at /ui";
-        } else {
-            qCWarning(lcWebAppLog) << "Could not register D-Bus service" << serviceName() << "at /ui"
-                                   << connection.lastError().message();
-        }
     }
 }
 
@@ -179,9 +159,6 @@ bool BrowserUIService::registered() const
 
 QString BrowserUIService::serviceName() const
 {
-    if (BrowserAppInfo::webApp()) {
-        return QStringLiteral("org.sailfishos.browser.webapp.w") + BrowserAppInfo::webAppId() + QStringLiteral(".ui");
-    }
     return SailfishBrowserUiService;
 }
 

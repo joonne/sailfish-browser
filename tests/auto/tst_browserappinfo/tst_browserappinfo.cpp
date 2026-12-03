@@ -14,6 +14,8 @@ class tst_browserappinfo : public QObject
 private slots:
     void webAppUrl_data();
     void webAppUrl();
+    void webAppLocation_data();
+    void webAppLocation();
 };
 
 void tst_browserappinfo::webAppUrl_data()
@@ -40,6 +42,25 @@ void tst_browserappinfo::webAppUrl()
     QFETCH(QString, expectedUrl);
 
     QCOMPARE(BrowserAppInfo::webAppUrl(arguments), expectedUrl);
+}
+
+void tst_browserappinfo::webAppLocation_data()
+{
+    QTest::addColumn<QString>("webAppId");
+    QTest::addColumn<QString>("expectedLocation");
+
+    QTest::newRow("browser") << "" << "browser";
+    // Used as the application name, so a web app's data, cache and one-time
+    // engine preferences live in its own folder inside the browser's sandbox
+    QTest::newRow("web app") << "14077666a0b5" << "browser/webapps/14077666a0b5";
+}
+
+void tst_browserappinfo::webAppLocation()
+{
+    QFETCH(QString, webAppId);
+    QFETCH(QString, expectedLocation);
+
+    QCOMPARE(BrowserAppInfo::webAppLocation(QStringLiteral("browser"), webAppId), expectedLocation);
 }
 
 QTEST_GUILESS_MAIN(tst_browserappinfo)
