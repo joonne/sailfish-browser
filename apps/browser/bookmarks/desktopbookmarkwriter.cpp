@@ -10,15 +10,16 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include <QDir>
-#include <QCryptographicHash>
 #include <QUrl>
 #include <QFile>
 #include <QtConcurrent>
 
 #include "desktopbookmarkwriter.h"
+#include "browserappinfo.h"
 #include "browserpaths.h"
 #include "faviconmanager.h"
 #include "datafetcher.h"
+#include "logging.h"
 
 static bool dbw_testMode = false;
 
@@ -138,9 +139,12 @@ void DesktopBookmarkWriter::saveAsWebApp(const QString &url, const QString &titl
 {
     QString effectiveIcon = icon;
     if (url.trimmed().isEmpty() || title.trimmed().isEmpty()) {
+        qCWarning(lcWebAppLog) << "Not installing web app without url or title" << url << title;
         emit saved(QString());
         return;
     }
+
+    qCInfo(lcWebAppLog) << "Installing web app" << title.trimmed() << url.trimmed() << "icon" << icon;
 
     if (icon.isEmpty()) {
         effectiveIcon = FaviconManager::defaultDesktopBookmarkIcon();
@@ -164,15 +168,10 @@ void DesktopBookmarkWriter::saveAsWebApp(const QString &url, const QString &titl
     }
 }
 
-// A stable webapp ID derived from the URL origin
+// Same ID the web app derives at launch, see BrowserAppInfo::webAppId()
 QString DesktopBookmarkWriter::webAppId(const QUrl &url)
 {
-    QString origin = url.scheme() + QStringLiteral("://") + url.host();
-    if (url.port() != -1) {
-        origin += QStringLiteral(":") + QString::number(url.port());
-    }
-    QByteArray hash = QCryptographicHash::hash(origin.toUtf8(), QCryptographicHash::Sha1);
-    return QString::fromLatin1(hash.toHex().left(12));
+    return BrowserAppInfo::webAppId(url);
 }
 
 // D-Bus name lipstick activates the web app through
@@ -204,6 +203,14 @@ QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QStr
     return desktopFileData;
 }
 
+QString DesktopBookmarkWriter::webAppServiceDirectory()
+{
+    if (!isTestModeEnabled()) {
+        return QDir::homePath() + QStringLiteral("/.local/share/dbus-1/services");
+    }
+    return BrowserPaths::dataLocation() + QStringLiteral("/dbus-1/services");
+}
+
 QString DesktopBookmarkWriter::webAppDBusService(const QString &url)
 {
     return QString("[D-BUS Service]\n"
@@ -219,19 +226,26 @@ QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &ti
         desktopFile.write(webAppDesktopEntry(url, title, icon).toUtf8());
         desktopFile.flush();
         desktopFile.close();
+        qCInfo(lcWebAppLog) << "Wrote web app desktop file" << fileName;
 
         // Create D-Bus service file for lipstick auto-activation
-        QString dbusServiceDir = QDir::homePath() + QStringLiteral("/.local/share/dbus-1/services");
+        QString dbusServiceDir = webAppServiceDirectory();
         QDir().mkpath(dbusServiceDir);
         QFile dbusFile(dbusServiceDir + QStringLiteral("/") + webAppServiceName(url) + QStringLiteral(".service"));
         if (dbusFile.open(QFile::WriteOnly)) {
             dbusFile.write(webAppDBusService(url).toUtf8());
             dbusFile.flush();
             dbusFile.close();
+            qCInfo(lcWebAppLog) << "Wrote web app D-Bus service file" << dbusFile.fileName();
+        } else {
+            qCWarning(lcWebAppLog).noquote() << "Could not write web app D-Bus service file"
+                                             << dbusFile.fileName() << ":" << dbusFile.errorString();
         }
 
         return fileName;
     }
 
+    qCWarning(lcWebAppLog).noquote() << "Could not write web app desktop file" << fileName
+                                     << ":" << desktopFile.errorString();
     return QString();
 }

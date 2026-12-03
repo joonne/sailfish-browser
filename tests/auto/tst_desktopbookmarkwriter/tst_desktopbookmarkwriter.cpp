@@ -36,6 +36,8 @@ private slots:
     void webAppDesktopEntry();
     void webAppDBusService_data();
     void webAppDBusService();
+    void saveAsWebAppWritesDesktopAndServiceFiles();
+    void saveAsWebAppWarnsWhenServiceFileFails();
     void cleanupTestCase();
 
 private:
@@ -224,6 +226,49 @@ void tst_desktopbookmarkwriter::webAppDBusService()
     QFETCH(QString, expected);
 
     QCOMPARE(DesktopBookmarkWriter::webAppDBusService(url), expected);
+}
+
+static QString readFile(const QString &path)
+{
+    QFile file(path);
+    return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+}
+
+void tst_desktopbookmarkwriter::saveAsWebAppWritesDesktopAndServiceFiles()
+{
+    const QString url = QStringLiteral("https://music.home.joonne.dev/app/");
+    const QString icon = QStringLiteral("/home/user/icon.png");
+    const QString serviceFile = BrowserPaths::dataLocation()
+            + QStringLiteral("/dbus-1/services/org.sailfishos.browser.webapp.w14077666a0b5.service");
+
+    QSignalSpy savedSpy(&writer, SIGNAL(saved(QString)));
+    writer.saveAsWebApp(url, QStringLiteral("Navidrome"), icon);
+    QString desktopFile = writtenDesktopFile(savedSpy);
+    desktopFiles << desktopFile << serviceFile;
+
+    QCOMPARE(readFile(desktopFile), DesktopBookmarkWriter::webAppDesktopEntry(url, QStringLiteral("Navidrome"), icon));
+    QCOMPARE(readFile(serviceFile), DesktopBookmarkWriter::webAppDBusService(url));
+}
+
+void tst_desktopbookmarkwriter::saveAsWebAppWarnsWhenServiceFileFails()
+{
+    // A plain file where the dbus-1 directory should be makes the .service write fail
+    const QString dbusDir = BrowserPaths::dataLocation() + QStringLiteral("/dbus-1");
+    QDir(dbusDir).removeRecursively();
+    QFile blocker(dbusDir);
+    QVERIFY(blocker.open(QFile::WriteOnly));
+    blocker.close();
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(
+                             QStringLiteral("^Could not write web app D-Bus service file .*"
+                                            "org\\.sailfishos\\.browser\\.webapp\\.w14077666a0b5\\.service")));
+
+    QSignalSpy savedSpy(&writer, SIGNAL(saved(QString)));
+    writer.saveAsWebApp(QStringLiteral("https://music.home.joonne.dev/app/"), QStringLiteral("Navidrome"),
+                        QStringLiteral("/home/user/icon.png"));
+    desktopFiles << writtenDesktopFile(savedSpy);
+
+    blocker.remove();
 }
 
 void tst_desktopbookmarkwriter::cleanupTestCase()

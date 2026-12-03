@@ -46,6 +46,14 @@ BrowserService::BrowserService(QObject * parent)
             || !connection.registerService(serviceName())) {
         m_registered = false;
     }
+    if (BrowserAppInfo::webApp()) {
+        if (m_registered) {
+            qCInfo(lcWebAppLog) << "Registered D-Bus service" << serviceName() << "at /";
+        } else {
+            qCWarning(lcWebAppLog) << "Could not register D-Bus service" << serviceName() << "at /"
+                                   << connection.lastError().message();
+        }
+    }
 }
 
 bool BrowserService::registered() const
@@ -151,6 +159,14 @@ BrowserUIService::BrowserUIService(QObject *parent)
     if (!connection.registerObject("/ui", this) ||
             !connection.registerService(serviceName())) {
         d->registered = false;
+    }
+    if (BrowserAppInfo::webApp()) {
+        if (d->registered) {
+            qCInfo(lcWebAppLog) << "Registered D-Bus service" << serviceName() << "at /ui";
+        } else {
+            qCWarning(lcWebAppLog) << "Could not register D-Bus service" << serviceName() << "at /ui"
+                                   << connection.lastError().message();
+        }
     }
 }
 

@@ -49,6 +49,7 @@ private:
 
     static QString desktopFilePattern();
     static QString webAppServiceName(const QString &url);
+    static QString webAppServiceDirectory();
 
     friend class tst_desktopbookmarkwriter;
 };

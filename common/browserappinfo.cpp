@@ -64,18 +64,22 @@ QString BrowserAppInfo::webAppId()
     static bool computed = false;
 
     if (!computed) {
-        QUrl url(webAppUrl());
-        // Derive a stable ID from the URL origin (scheme + host + port)
-        QString origin = url.scheme() + QStringLiteral("://") + url.host();
-        if (url.port() != -1) {
-            origin += QStringLiteral(":") + QString::number(url.port());
-        }
-        QByteArray hash = QCryptographicHash::hash(origin.toUtf8(), QCryptographicHash::Sha1);
-        id = QString::fromLatin1(hash.toHex().left(12));
+        id = webAppId(QUrl(webAppUrl()));
         computed = true;
     }
 
     return id;
+}
+
+// A stable ID derived from the URL origin (scheme + host + port)
+QString BrowserAppInfo::webAppId(const QUrl &url)
+{
+    QString origin = url.scheme() + QStringLiteral("://") + url.host();
+    if (url.port() != -1) {
+        origin += QStringLiteral(":") + QString::number(url.port());
+    }
+    QByteArray hash = QCryptographicHash::hash(origin.toUtf8(), QCryptographicHash::Sha1);
+    return QString::fromLatin1(hash.toHex().left(12));
 }
 
 QString BrowserAppInfo::profileName()

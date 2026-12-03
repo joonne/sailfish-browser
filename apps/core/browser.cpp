@@ -16,6 +16,7 @@
 #include "downloadmanager.h"
 #include "settingmanager.h"
 #include "browserappinfo.h"
+#include "logging.h"
 
 #include <AmberMpris/mprisplayer.h>
 #include <QDir>
@@ -98,6 +99,8 @@ Browser::Browser(QQuickView *view, const QString &dataPath, QObject *parent)
     d->view->rootContext()->setContextProperty("DownloadManager", downloadManager);
 
     if (BrowserAppInfo::webApp()) {
+        qCInfo(lcWebAppLog) << "Starting web app" << BrowserAppInfo::webAppId() << BrowserAppInfo::webAppUrl()
+                            << "profile" << BrowserAppInfo::profileName();
         Amber::MprisPlayer *mprisPlayer = new Amber::MprisPlayer(this);
         mprisPlayer->setServiceName(QStringLiteral("sailfish-browser.w") + BrowserAppInfo::webAppId());
         mprisPlayer->setIdentity(webAppIdentity(QUrl(BrowserAppInfo::webAppUrl())));

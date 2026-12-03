@@ -13,12 +13,15 @@
 
 #include <QString>
 
+class QUrl;
+
 namespace BrowserAppInfo
 {
     bool captivePortal();
     bool webApp();
     QString webAppUrl();
     QString webAppId();
+    QString webAppId(const QUrl &url);
     QString profileName();
 };
 
