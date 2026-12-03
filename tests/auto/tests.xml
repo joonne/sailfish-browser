@@ -19,6 +19,9 @@
            <case manual="false" name="webview">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; LOW_MEMORY_DISABLED=1 ./tst_webview -platform wayland-egl</step>
            </case>
+           <case manual="false" name="browserappinfo">
+               <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_browserappinfo</step>
+           </case>
            <case manual="false" name="desktopbookmarkwriter">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_desktopbookmarkwriter</step>
            </case>

@@ -1,6 +1,7 @@
 TEMPLATE = subdirs
 
-SUBDIRS += tst_dbmanager \
+SUBDIRS += tst_browserappinfo \
+    tst_dbmanager \
     tst_declarativebookmarkmodel \
     tst_declarativehistorymodel \
 #    tst_declarativewebcontainer \

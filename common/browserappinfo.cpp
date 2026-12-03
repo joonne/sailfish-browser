@@ -30,32 +30,30 @@ bool BrowserAppInfo::captivePortal()
 
 bool BrowserAppInfo::webApp()
 {
-    static bool webAppMode = false;
-    static bool argsChecked = false;
-
-    if (!argsChecked) {
-        webAppMode = QCoreApplication::arguments().contains(QLatin1String("-webapp"));
-        argsChecked = true;
-    }
-
-    return webAppMode;
+    return !webAppUrl().isEmpty();
 }
 
 QString BrowserAppInfo::webAppUrl()
 {
-    static QString url;
-    static bool argsChecked = false;
-
-    if (!argsChecked) {
-        const QStringList &arguments = QCoreApplication::arguments();
-        int index = arguments.indexOf(QLatin1String("-webapp"));
-        if (index >= 0 && index + 1 < arguments.size()) {
-            url = arguments.at(index + 1);
-        }
-        argsChecked = true;
-    }
-
+    static const QString url = webAppUrl(QCoreApplication::arguments());
     return url;
+}
+
+// The web app to run: "-webapp <url>", or a single "webapp:<url>" argument,
+// which fits the "sailfish-browser %U" command line sailjail allows
+QString BrowserAppInfo::webAppUrl(const QStringList &arguments)
+{
+    const QLatin1String webAppScheme("webapp:");
+    for (int i = 1; i < arguments.size(); ++i) {
+        const QString &argument = arguments.at(i);
+        if (argument == QLatin1String("-webapp")) {
+            return i + 1 < arguments.size() ? arguments.at(i + 1) : QString();
+        }
+        if (argument.startsWith(webAppScheme)) {
+            return argument.mid(webAppScheme.size());
+        }
+    }
+    return QString();
 }
 
 QString BrowserAppInfo::webAppId()

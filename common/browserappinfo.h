@@ -12,6 +12,7 @@
 #define BROWSERAPPINFO_H
 
 #include <QString>
+#include <QStringList>
 
 class QUrl;
 
@@ -20,6 +21,7 @@ namespace BrowserAppInfo
     bool captivePortal();
     bool webApp();
     QString webAppUrl();
+    QString webAppUrl(const QStringList &arguments);
     QString webAppId();
     QString webAppId(const QUrl &url);
     QString profileName();
