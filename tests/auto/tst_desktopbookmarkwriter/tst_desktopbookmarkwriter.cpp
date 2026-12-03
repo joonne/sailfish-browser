@@ -30,6 +30,12 @@ private slots:
     void invalidInput();
     void writeDesktopFile_data();
     void writeDesktopFile();
+    void webAppId_data();
+    void webAppId();
+    void webAppDesktopEntry_data();
+    void webAppDesktopEntry();
+    void webAppDBusService_data();
+    void webAppDBusService();
     void cleanupTestCase();
 
 private:
@@ -133,6 +139,91 @@ void tst_desktopbookmarkwriter::writeDesktopFile()
     QCOMPARE(desktopEntry.url(), outputLink);
     QVERIFY(desktopEntry.icon().startsWith(outputIcon));
     QCOMPARE(desktopEntry.comment(), outputTitle);
+}
+
+void tst_desktopbookmarkwriter::webAppId_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("expectedId");
+
+    // First 12 hex digits of SHA-1 over the origin "scheme://host[:port]"
+    QTest::newRow("origin") << "https://music.home.joonne.dev" << "14077666a0b5";
+    QTest::newRow("path, query and fragment ignored")
+            << "https://music.home.joonne.dev/app/#/album?x=1" << "14077666a0b5";
+    QTest::newRow("scheme is part of origin") << "http://music.home.joonne.dev" << "801c0de545b2";
+    QTest::newRow("port is part of origin") << "https://music.home.joonne.dev:8443/app" << "ef448d21a7bf";
+    QTest::newRow("other host") << "https://example.com/" << "327c3fda87ce";
+}
+
+void tst_desktopbookmarkwriter::webAppId()
+{
+    QFETCH(QString, url);
+    QFETCH(QString, expectedId);
+
+    QCOMPARE(DesktopBookmarkWriter::webAppId(QUrl(url)), expectedId);
+}
+
+void tst_desktopbookmarkwriter::webAppDesktopEntry_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("title");
+    QTest::addColumn<QString>("icon");
+    QTest::addColumn<QString>("expected");
+
+    const QString navidrome = QStringLiteral(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Name=Navidrome\n"
+                "Icon=/home/user/icon.png\n"
+                "Exec=/usr/bin/sailfish-browser -webapp https://music.home.joonne.dev/app/\n"
+                "Comment=Navidrome\n"
+                "X-Maemo-Service=org.sailfishos.browser.webapp.w14077666a0b5\n"
+                "X-Maemo-Object-Path=/ui\n"
+                "X-Maemo-Method=org.sailfishos.browser.webapp.w14077666a0b5.openUrl\n"
+                "X-Nemo-Application-Type=no-invoker\n"
+                "\n"
+                "[X-Sailjail]\n"
+                "Permissions=WebView;Audio;Internet\n"
+                "OrganizationName=org.sailfishos\n"
+                "ApplicationName=webapp-14077666a0b5\n");
+
+    QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << "Navidrome"
+                             << "/home/user/icon.png" << navidrome;
+    QTest::newRow("url and title surrounded with spaces")
+            << "  https://music.home.joonne.dev/app/  " << "  Navidrome  "
+            << "/home/user/icon.png" << navidrome;
+}
+
+void tst_desktopbookmarkwriter::webAppDesktopEntry()
+{
+    QFETCH(QString, url);
+    QFETCH(QString, title);
+    QFETCH(QString, icon);
+    QFETCH(QString, expected);
+
+    QCOMPARE(DesktopBookmarkWriter::webAppDesktopEntry(url, title, icon), expected);
+}
+
+void tst_desktopbookmarkwriter::webAppDBusService_data()
+{
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<QString>("expected");
+
+    const QString navidrome = QStringLiteral(
+                "[D-BUS Service]\n"
+                "Name=org.sailfishos.browser.webapp.w14077666a0b5\n"
+                "Exec=/usr/bin/sailfish-browser -webapp https://music.home.joonne.dev/app/\n");
+
+    QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << navidrome;
+    QTest::newRow("url surrounded with spaces") << "  https://music.home.joonne.dev/app/  " << navidrome;
+}
+
+void tst_desktopbookmarkwriter::webAppDBusService()
+{
+    QFETCH(QString, url);
+    QFETCH(QString, expected);
+
+    QCOMPARE(DesktopBookmarkWriter::webAppDBusService(url), expected);
 }
 
 void tst_desktopbookmarkwriter::cleanupTestCase()

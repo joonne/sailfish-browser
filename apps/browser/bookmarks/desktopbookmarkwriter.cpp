@@ -164,19 +164,27 @@ void DesktopBookmarkWriter::saveAsWebApp(const QString &url, const QString &titl
     }
 }
 
-QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &title, const QString &icon)
+// A stable webapp ID derived from the URL origin
+QString DesktopBookmarkWriter::webAppId(const QUrl &url)
 {
-    // Derive a stable webapp ID from the URL origin
-    QUrl parsedUrl(url);
-    QString origin = parsedUrl.scheme() + QStringLiteral("://") + parsedUrl.host();
-    if (parsedUrl.port() != -1) {
-        origin += QStringLiteral(":") + QString::number(parsedUrl.port());
+    QString origin = url.scheme() + QStringLiteral("://") + url.host();
+    if (url.port() != -1) {
+        origin += QStringLiteral(":") + QString::number(url.port());
     }
     QByteArray hash = QCryptographicHash::hash(origin.toUtf8(), QCryptographicHash::Sha1);
-    QString webAppId = QString::fromLatin1(hash.toHex().left(12));
-    QString serviceName = QStringLiteral("org.sailfishos.browser.webapp.w") + webAppId;
+    return QString::fromLatin1(hash.toHex().left(12));
+}
 
-    QString fileName = uniqueDesktopFileName(title);
+// D-Bus name lipstick activates the web app through
+QString DesktopBookmarkWriter::webAppServiceName(const QString &url)
+{
+    return QStringLiteral("org.sailfishos.browser.webapp.w") + webAppId(QUrl(url.trimmed()));
+}
+
+QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QString &title, const QString &icon)
+{
+    const QString serviceName = webAppServiceName(url);
+
     QString desktopFileData = QString("[Desktop Entry]\n"
                                       "Type=Application\n"
                                       "Name=%1\n"
@@ -192,24 +200,32 @@ QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &ti
                                        "[X-Sailjail]\n"
                                        "Permissions=WebView;Audio;Internet\n"
                                        "OrganizationName=org.sailfishos\n");
-    desktopFileData += QString("ApplicationName=webapp-%1\n").arg(webAppId);
+    desktopFileData += QString("ApplicationName=webapp-%1\n").arg(webAppId(QUrl(url.trimmed())));
+    return desktopFileData;
+}
 
+QString DesktopBookmarkWriter::webAppDBusService(const QString &url)
+{
+    return QString("[D-BUS Service]\n"
+                   "Name=%1\n"
+                   "Exec=/usr/bin/sailfish-browser -webapp %2\n").arg(webAppServiceName(url), url.trimmed());
+}
+
+QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &title, const QString &icon)
+{
+    QString fileName = uniqueDesktopFileName(title);
     QFile desktopFile(fileName);
     if (desktopFile.open(QFile::WriteOnly)) {
-        desktopFile.write(desktopFileData.toUtf8());
+        desktopFile.write(webAppDesktopEntry(url, title, icon).toUtf8());
         desktopFile.flush();
         desktopFile.close();
 
         // Create D-Bus service file for lipstick auto-activation
         QString dbusServiceDir = QDir::homePath() + QStringLiteral("/.local/share/dbus-1/services");
         QDir().mkpath(dbusServiceDir);
-        QString dbusServiceFile = dbusServiceDir + QStringLiteral("/") + serviceName + QStringLiteral(".service");
-        QString dbusServiceData = QString("[D-BUS Service]\n"
-                                          "Name=%1\n"
-                                          "Exec=/usr/bin/sailfish-browser -webapp %2\n").arg(serviceName, url.trimmed());
-        QFile dbusFile(dbusServiceFile);
+        QFile dbusFile(dbusServiceDir + QStringLiteral("/") + webAppServiceName(url) + QStringLiteral(".service"));
         if (dbusFile.open(QFile::WriteOnly)) {
-            dbusFile.write(dbusServiceData.toUtf8());
+            dbusFile.write(webAppDBusService(url).toUtf8());
             dbusFile.flush();
             dbusFile.close();
         }

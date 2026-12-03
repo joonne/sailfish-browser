@@ -14,6 +14,7 @@
 
 #include <QObject>
 #include <QFutureWatcher>
+#include <QUrl>
 
 class DesktopBookmarkWriter : public QObject
 {
@@ -25,6 +26,10 @@ public:
 
     static void setTestModeEnabled(bool testMode);
     static bool isTestModeEnabled();
+
+    static QString webAppId(const QUrl &url);
+    static QString webAppDesktopEntry(const QString &url, const QString &title, const QString &icon);
+    static QString webAppDBusService(const QString &url);
 
     Q_INVOKABLE void save(const QString &url, const QString &title, const QString &icon);
     Q_INVOKABLE void saveAsWebApp(const QString &url, const QString &title, const QString &icon);
@@ -43,6 +48,7 @@ private:
     QFutureWatcher<QString> m_writer;
 
     static QString desktopFilePattern();
+    static QString webAppServiceName(const QString &url);
 
     friend class tst_desktopbookmarkwriter;
 };
