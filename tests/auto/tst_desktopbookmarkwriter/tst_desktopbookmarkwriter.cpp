@@ -34,10 +34,9 @@ private slots:
     void webAppId();
     void webAppDesktopEntry_data();
     void webAppDesktopEntry();
-    void webAppDBusService_data();
-    void webAppDBusService();
-    void saveAsWebAppWritesDesktopAndServiceFiles();
-    void saveAsWebAppWarnsWhenServiceFileFails();
+    void webAppDesktopEntryExec_data();
+    void webAppDesktopEntryExec();
+    void saveAsWebAppWritesDesktopFile();
     void cleanupTestCase();
 
 private:
@@ -177,17 +176,12 @@ void tst_desktopbookmarkwriter::webAppDesktopEntry_data()
                 "Type=Application\n"
                 "Name=Navidrome\n"
                 "Icon=/home/user/icon.png\n"
-                "Exec=/usr/bin/sailfish-browser -webapp https://music.home.joonne.dev/app/\n"
+                // Runs inside the browser's own sandbox: sailjail only accepts
+                // the browser's "sailfish-browser %U" command line there
+                "Exec=/usr/bin/sailjail --profile=sailfish-browser -- "
+                "/usr/bin/sailfish-browser \"webapp:https://music.home.joonne.dev/app/\"\n"
                 "Comment=Navidrome\n"
-                "X-Maemo-Service=org.sailfishos.browser.webapp.w14077666a0b5\n"
-                "X-Maemo-Object-Path=/ui\n"
-                "X-Maemo-Method=org.sailfishos.browser.webapp.w14077666a0b5.openUrl\n"
-                "X-Nemo-Application-Type=no-invoker\n"
-                "\n"
-                "[X-Sailjail]\n"
-                "Permissions=WebView;Audio;Internet\n"
-                "OrganizationName=org.sailfishos\n"
-                "ApplicationName=webapp-14077666a0b5\n");
+                "X-Nemo-Application-Type=no-invoker\n");
 
     QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << "Navidrome"
                              << "/home/user/icon.png" << navidrome;
@@ -206,26 +200,35 @@ void tst_desktopbookmarkwriter::webAppDesktopEntry()
     QCOMPARE(DesktopBookmarkWriter::webAppDesktopEntry(url, title, icon), expected);
 }
 
-void tst_desktopbookmarkwriter::webAppDBusService_data()
+void tst_desktopbookmarkwriter::webAppDesktopEntryExec_data()
 {
     QTest::addColumn<QString>("url");
-    QTest::addColumn<QString>("expected");
+    QTest::addColumn<QString>("expectedArgument");
 
-    const QString navidrome = QStringLiteral(
-                "[D-BUS Service]\n"
-                "Name=org.sailfishos.browser.webapp.w14077666a0b5\n"
-                "Exec=/usr/bin/sailfish-browser -webapp https://music.home.joonne.dev/app/\n");
-
-    QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << navidrome;
-    QTest::newRow("url surrounded with spaces") << "  https://music.home.joonne.dev/app/  " << navidrome;
+    // Desktop Entry spec: the URL is one double-quoted argument, "%" is a
+    // field code ("%%"), and "$" is escaped once for quoting and once more
+    // by the general string escapes ("\\$" in the file)
+    QTest::newRow("query and fragment") << "https://h.example/app/?a=1&b=2#/x"
+                                        << "\"webapp:https://h.example/app/?a=1&b=2#/x\"";
+    QTest::newRow("percent encoded") << "https://h.example/a%20b" << "\"webapp:https://h.example/a%%20b\"";
+    QTest::newRow("space") << "https://h.example/a b" << "\"webapp:https://h.example/a%%20b\"";
+    QTest::newRow("double quote") << "https://h.example/a\"b" << "\"webapp:https://h.example/a%%22b\"";
+    QTest::newRow("dollar") << "https://h.example/?p=$x" << "\"webapp:https://h.example/?p=\\\\$x\"";
 }
 
-void tst_desktopbookmarkwriter::webAppDBusService()
+void tst_desktopbookmarkwriter::webAppDesktopEntryExec()
 {
     QFETCH(QString, url);
-    QFETCH(QString, expected);
+    QFETCH(QString, expectedArgument);
 
-    QCOMPARE(DesktopBookmarkWriter::webAppDBusService(url), expected);
+    const QStringList lines = DesktopBookmarkWriter::webAppDesktopEntry(url, QStringLiteral("T"), QString())
+            .split(QLatin1Char('\n'));
+    const QString prefix = QStringLiteral("Exec=/usr/bin/sailjail --profile=sailfish-browser -- "
+                                          "/usr/bin/sailfish-browser ");
+    QStringList exec = lines.filter(QRegularExpression(QStringLiteral("^Exec=")));
+    QCOMPARE(exec.size(), 1);
+    QVERIFY(exec.first().startsWith(prefix));
+    QCOMPARE(exec.first().mid(prefix.size()), expectedArgument);
 }
 
 static QString readFile(const QString &path)
@@ -234,41 +237,17 @@ static QString readFile(const QString &path)
     return file.open(QFile::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }
 
-void tst_desktopbookmarkwriter::saveAsWebAppWritesDesktopAndServiceFiles()
+void tst_desktopbookmarkwriter::saveAsWebAppWritesDesktopFile()
 {
     const QString url = QStringLiteral("https://music.home.joonne.dev/app/");
     const QString icon = QStringLiteral("/home/user/icon.png");
-    const QString serviceFile = BrowserPaths::dataLocation()
-            + QStringLiteral("/dbus-1/services/org.sailfishos.browser.webapp.w14077666a0b5.service");
 
     QSignalSpy savedSpy(&writer, SIGNAL(saved(QString)));
     writer.saveAsWebApp(url, QStringLiteral("Navidrome"), icon);
     QString desktopFile = writtenDesktopFile(savedSpy);
-    desktopFiles << desktopFile << serviceFile;
+    desktopFiles << desktopFile;
 
     QCOMPARE(readFile(desktopFile), DesktopBookmarkWriter::webAppDesktopEntry(url, QStringLiteral("Navidrome"), icon));
-    QCOMPARE(readFile(serviceFile), DesktopBookmarkWriter::webAppDBusService(url));
-}
-
-void tst_desktopbookmarkwriter::saveAsWebAppWarnsWhenServiceFileFails()
-{
-    // A plain file where the dbus-1 directory should be makes the .service write fail
-    const QString dbusDir = BrowserPaths::dataLocation() + QStringLiteral("/dbus-1");
-    QDir(dbusDir).removeRecursively();
-    QFile blocker(dbusDir);
-    QVERIFY(blocker.open(QFile::WriteOnly));
-    blocker.close();
-
-    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(
-                             QStringLiteral("^Could not write web app D-Bus service file .*"
-                                            "org\\.sailfishos\\.browser\\.webapp\\.w14077666a0b5\\.service")));
-
-    QSignalSpy savedSpy(&writer, SIGNAL(saved(QString)));
-    writer.saveAsWebApp(QStringLiteral("https://music.home.joonne.dev/app/"), QStringLiteral("Navidrome"),
-                        QStringLiteral("/home/user/icon.png"));
-    desktopFiles << writtenDesktopFile(savedSpy);
-
-    blocker.remove();
 }
 
 void tst_desktopbookmarkwriter::cleanupTestCase()

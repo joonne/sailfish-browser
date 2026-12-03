@@ -174,48 +174,32 @@ QString DesktopBookmarkWriter::webAppId(const QUrl &url)
     return BrowserAppInfo::webAppId(url);
 }
 
-// D-Bus name lipstick activates the web app through
-QString DesktopBookmarkWriter::webAppServiceName(const QString &url)
+// One double-quoted Exec argument per the Desktop Entry spec. Percent-encoding
+// leaves "$" as the only character that needs quoting, escaped once for the
+// quotes and once for the general string escapes; "%" is a field code
+static QString desktopExecArgument(const QString &argument)
 {
-    return QStringLiteral("org.sailfishos.browser.webapp.w") + webAppId(QUrl(url.trimmed()));
+    QString escaped = argument;
+    escaped.replace(QLatin1Char('$'), QLatin1String("\\\\$"));
+    escaped.replace(QLatin1Char('%'), QLatin1String("%%"));
+    return QLatin1Char('"') + escaped + QLatin1Char('"');
 }
 
+// Runs inside the browser's own sandbox: sailjail only accepts the browser's
+// "sailfish-browser %U" command line there, and lipstick refuses launchers
+// in the home directory that ask for a sandbox of their own
 QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QString &title, const QString &icon)
 {
-    const QString serviceName = webAppServiceName(url);
-
-    QString desktopFileData = QString("[Desktop Entry]\n"
-                                      "Type=Application\n"
-                                      "Name=%1\n"
-                                      "Icon=%2\n"
-                                      "Exec=/usr/bin/sailfish-browser -webapp %3\n"
-                                      "Comment=%4\n").arg(title.trimmed(), icon,
-                                                          url.trimmed(), title.trimmed());
-    desktopFileData += QString("X-Maemo-Service=%1\n"
-                               "X-Maemo-Object-Path=/ui\n"
-                               "X-Maemo-Method=%1.openUrl\n").arg(serviceName);
-    desktopFileData += QStringLiteral("X-Nemo-Application-Type=no-invoker\n"
-                                       "\n"
-                                       "[X-Sailjail]\n"
-                                       "Permissions=WebView;Audio;Internet\n"
-                                       "OrganizationName=org.sailfishos\n");
-    desktopFileData += QString("ApplicationName=webapp-%1\n").arg(webAppId(QUrl(url.trimmed())));
-    return desktopFileData;
-}
-
-QString DesktopBookmarkWriter::webAppServiceDirectory()
-{
-    if (!isTestModeEnabled()) {
-        return QDir::homePath() + QStringLiteral("/.local/share/dbus-1/services");
-    }
-    return BrowserPaths::dataLocation() + QStringLiteral("/dbus-1/services");
-}
-
-QString DesktopBookmarkWriter::webAppDBusService(const QString &url)
-{
-    return QString("[D-BUS Service]\n"
+    const QString webAppArgument = desktopExecArgument(
+                QStringLiteral("webapp:") + QUrl(url.trimmed()).toString(QUrl::FullyEncoded));
+    return QString("[Desktop Entry]\n"
+                   "Type=Application\n"
                    "Name=%1\n"
-                   "Exec=/usr/bin/sailfish-browser -webapp %2\n").arg(webAppServiceName(url), url.trimmed());
+                   "Icon=%2\n"
+                   "Exec=/usr/bin/sailjail --profile=sailfish-browser -- /usr/bin/sailfish-browser %3\n"
+                   "Comment=%4\n"
+                   "X-Nemo-Application-Type=no-invoker\n").arg(title.trimmed(), icon,
+                                                               webAppArgument, title.trimmed());
 }
 
 QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &title, const QString &icon)
@@ -227,21 +211,6 @@ QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &ti
         desktopFile.flush();
         desktopFile.close();
         qCInfo(lcWebAppLog) << "Wrote web app desktop file" << fileName;
-
-        // Create D-Bus service file for lipstick auto-activation
-        QString dbusServiceDir = webAppServiceDirectory();
-        QDir().mkpath(dbusServiceDir);
-        QFile dbusFile(dbusServiceDir + QStringLiteral("/") + webAppServiceName(url) + QStringLiteral(".service"));
-        if (dbusFile.open(QFile::WriteOnly)) {
-            dbusFile.write(webAppDBusService(url).toUtf8());
-            dbusFile.flush();
-            dbusFile.close();
-            qCInfo(lcWebAppLog) << "Wrote web app D-Bus service file" << dbusFile.fileName();
-        } else {
-            qCWarning(lcWebAppLog).noquote() << "Could not write web app D-Bus service file"
-                                             << dbusFile.fileName() << ":" << dbusFile.errorString();
-        }
-
         return fileName;
     }
 
