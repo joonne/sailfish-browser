@@ -22,6 +22,9 @@
            <case manual="false" name="browserappinfo">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_browserappinfo</step>
            </case>
+           <case manual="false" name="webappinstance">
+               <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_webappinstance</step>
+           </case>
            <case manual="false" name="desktopbookmarkwriter">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_desktopbookmarkwriter</step>
            </case>

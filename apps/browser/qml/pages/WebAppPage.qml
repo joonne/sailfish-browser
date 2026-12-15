@@ -202,6 +202,15 @@ Page {
         }
     }
 
+    // Another launch of this web app hands over to this instance
+    Connections {
+        target: typeof WebAppInstance !== "undefined" ? WebAppInstance : null
+        onActivationRequested: {
+            bringToForeground(webView.chromeWindow)
+            window.activate()
+        }
+    }
+
     Connections {
         target: WebUtils
         onOpenUrlRequested: {

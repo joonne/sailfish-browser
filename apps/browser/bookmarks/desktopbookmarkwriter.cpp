@@ -185,9 +185,12 @@ static QString desktopExecArgument(const QString &argument)
     return QLatin1Char('"') + escaped + QLatin1Char('"');
 }
 
-// Runs inside the browser's own sandbox: sailjail only accepts the browser's
-// "sailfish-browser %U" command line there, and lipstick refuses launchers
-// in the home directory that ask for a sandbox of their own
+// Lipstick refuses launchers in the home directory that ask for a sandbox of
+// their own, so web apps run under sailfish-browser-webapp.desktop's sandbox,
+// which only accepts its "sailfish-browser-webapp %U" command line. The
+// launcher matches running apps by executable, so the browser and web apps
+// need different ones; web apps share theirs and handle single instance
+// themselves
 QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QString &title, const QString &icon)
 {
     const QString webAppArgument = desktopExecArgument(
@@ -196,9 +199,11 @@ QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QStr
                    "Type=Application\n"
                    "Name=%1\n"
                    "Icon=%2\n"
-                   "Exec=/usr/bin/sailjail --profile=sailfish-browser -- /usr/bin/sailfish-browser %3\n"
+                   "Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
+                   "/usr/bin/sailfish-browser-webapp %3\n"
                    "Comment=%4\n"
-                   "X-Nemo-Application-Type=no-invoker\n").arg(title.trimmed(), icon,
+                   "X-Nemo-Application-Type=no-invoker\n"
+                   "X-Nemo-Single-Instance=no\n").arg(title.trimmed(), icon,
                                                                webAppArgument, title.trimmed());
 }
 

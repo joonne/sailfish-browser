@@ -176,12 +176,15 @@ void tst_desktopbookmarkwriter::webAppDesktopEntry_data()
                 "Type=Application\n"
                 "Name=Navidrome\n"
                 "Icon=/home/user/icon.png\n"
-                // Runs inside the browser's own sandbox: sailjail only accepts
-                // the browser's "sailfish-browser %U" command line there
-                "Exec=/usr/bin/sailjail --profile=sailfish-browser -- "
-                "/usr/bin/sailfish-browser \"webapp:https://music.home.joonne.dev/app/\"\n"
+                // Runs under sailfish-browser-webapp.desktop's sandbox and
+                // executable, which the launcher tells apart from the browser.
+                // Web apps share that executable, so each handles its own
+                // single instance
+                "Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
+                "/usr/bin/sailfish-browser-webapp \"webapp:https://music.home.joonne.dev/app/\"\n"
                 "Comment=Navidrome\n"
-                "X-Nemo-Application-Type=no-invoker\n");
+                "X-Nemo-Application-Type=no-invoker\n"
+                "X-Nemo-Single-Instance=no\n");
 
     QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << "Navidrome"
                              << "/home/user/icon.png" << navidrome;
@@ -223,8 +226,8 @@ void tst_desktopbookmarkwriter::webAppDesktopEntryExec()
 
     const QStringList lines = DesktopBookmarkWriter::webAppDesktopEntry(url, QStringLiteral("T"), QString())
             .split(QLatin1Char('\n'));
-    const QString prefix = QStringLiteral("Exec=/usr/bin/sailjail --profile=sailfish-browser -- "
-                                          "/usr/bin/sailfish-browser ");
+    const QString prefix = QStringLiteral("Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
+                                          "/usr/bin/sailfish-browser-webapp ");
     QStringList exec = lines.filter(QRegularExpression(QStringLiteral("^Exec=")));
     QCOMPARE(exec.size(), 1);
     QVERIFY(exec.first().startsWith(prefix));

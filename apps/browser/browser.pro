@@ -1,4 +1,4 @@
-QT += qml quick gui dbus concurrent
+QT += qml quick gui dbus concurrent network
 # The name of your app
 TARGET = sailfish-browser
 
@@ -43,6 +43,9 @@ qml.files = qml/*.qml qml/pages qml/cover
 INSTALLS += qml
 
 # C++ sources
-SOURCES += main.cpp
+SOURCES += main.cpp \
+    webappinstance.cpp
+
+HEADERS += webappinstance.h
 
 OTHER_FILES += qml/*.qml qml/pages/*.qml qml/pages/components/*.qml qml/cover/*.qml

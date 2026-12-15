@@ -14,6 +14,7 @@
 #include <qqmldebug.h>
 #include <QtQml>
 #include <QTranslator>
+#include <QDir>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -26,6 +27,7 @@
 #include "desktopbookmarkwriter.h"
 #include "downloadstatus.h"
 #include "browserservice.h"
+#include "webappinstance.h"
 #include "persistenttabmodel.h"
 #include "privatetabmodel.h"
 #include "declarativehistorymodel.h"
@@ -155,6 +157,19 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
     app->setApplicationName(BrowserAppInfo::webAppLocation(QStringLiteral("browser"),
                                                            BrowserAppInfo::webAppId()));
     app->setOrganizationName(QStringLiteral("org.sailfishos"));
+
+    if (BrowserAppInfo::webApp()) {
+        const QString profile = BrowserAppInfo::profileName();
+        QDir().mkpath(profile);
+        const QString socketPath = profile + QStringLiteral("/instance");
+
+        WebAppInstance *instance = new WebAppInstance(app.data());
+        if (instance->handOver(socketPath)) {
+            return 0;
+        }
+        instance->listen(socketPath);
+        view->rootContext()->setContextProperty(QStringLiteral("WebAppInstance"), instance);
+    }
 
     const char *uri = "Sailfish.Browser";
 

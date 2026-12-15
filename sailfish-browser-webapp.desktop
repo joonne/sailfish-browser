@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Web App
+Icon=icon-launcher-browser
+Exec=/usr/bin/sailfish-browser-webapp %U
+Comment=Runs web apps added to the app grid from the browser
+NoDisplay=true
+
+[X-Sailjail]
+Permissions=WebView;Audio;Camera;Location;Internet;UserDirs;RemovableMedia;MediaIndexing
+OrganizationName=org.sailfishos
+ApplicationName=browser

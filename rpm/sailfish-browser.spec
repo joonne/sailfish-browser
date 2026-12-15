@@ -97,6 +97,9 @@ Unit tests and additional data needed for functional tests
 
 %install
 %qmake5_install
+# Web apps run the browser under their own executable name, see
+# sailfish-browser-webapp.desktop
+ln -s %{name} %{buildroot}%{_bindir}/%{name}-webapp
 chmod +x %{buildroot}/%{_oneshotdir}/*
 
 mkdir -p %{buildroot}/%{_sharedstatedir}/environment/nemo/
@@ -117,8 +120,11 @@ fi
 %files
 %license LICENSE.txt
 %{_bindir}/%{name}
+%{_bindir}/%{name}-webapp
 %{_bindir}/%{captiveportal}
 %{_datadir}/applications/%{name}.desktop
+%{_datadir}/applications/%{name}-webapp.desktop
+%{_sysconfdir}/sailjail/permissions/%{name}-webapp.profile
 %{_datadir}/applications/%{captiveportal}.desktop
 %{_datadir}/%{name}
 %{_datadir}/%{captiveportal}

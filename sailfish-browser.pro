@@ -4,7 +4,7 @@ SUBDIRS += apps tests settings backup-unit
 tests.depends = apps
 
 # The .desktop file
-desktop.files = sailfish-browser.desktop sailfish-captiveportal.desktop
+desktop.files = sailfish-browser.desktop sailfish-captiveportal.desktop sailfish-browser-webapp.desktop
 desktop.path = /usr/share/applications
 
 dbus_service.files = org.sailfishos.browser.service \
@@ -25,6 +25,10 @@ data.files = data/prefs.js \
 data.path = /usr/share/sailfish-browser/data
 
 INSTALLS += desktop dbus_service chrome_scripts oneshots data
+
+sailjail_profile.files = sailfish-browser-webapp.profile
+sailjail_profile.path = /etc/sailjail/permissions
+INSTALLS += sailjail_profile
 
 usersession.path = /usr/lib/systemd/user/user-session.target.d
 usersession.files += 50-sailfish-browser.conf
