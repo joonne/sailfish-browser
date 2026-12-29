@@ -16,6 +16,9 @@ private slots:
     void url();
     void startCommand();
     void instanceSocket();
+    void openWithoutUrlDoesNothing();
+    void openHandsOverToRunningWebApp();
+    void openStartsWebAppThatIsNotRunning();
 };
 
 void tst_webapplauncher::url_data()
@@ -56,6 +59,49 @@ void tst_webapplauncher::instanceSocket()
     QCOMPARE(WebAppLauncher::instanceSocket(dataLocation, url),
              BrowserAppInfo::webAppInstanceSocket(
                  BrowserAppInfo::webAppProfile(dataLocation, BrowserAppInfo::webAppId(QUrl(url)))));
+}
+
+void tst_webapplauncher::openWithoutUrlDoesNothing()
+{
+    int handOvers = 0;
+    int starts = 0;
+
+    const bool opened = WebAppLauncher::open(QStringList(), QStringLiteral("/home/user/.local/share"),
+                                             [&](const QString &) { ++handOvers; return true; },
+                                             [&](const QStringList &) { ++starts; return true; });
+
+    QVERIFY(!opened);
+    QCOMPARE(handOvers, 0);
+    QCOMPARE(starts, 0);
+}
+
+void tst_webapplauncher::openHandsOverToRunningWebApp()
+{
+    const QString url = QStringLiteral("https://music.home.joonne.dev/app/");
+    const QString dataLocation = QStringLiteral("/home/user/.local/share");
+    QStringList handedOverTo;
+    int starts = 0;
+
+    const bool opened = WebAppLauncher::open(QStringList{url}, dataLocation,
+                                             [&](const QString &socket) { handedOverTo << socket; return true; },
+                                             [&](const QStringList &) { ++starts; return true; });
+
+    QVERIFY(opened);
+    QCOMPARE(handedOverTo, QStringList{WebAppLauncher::instanceSocket(dataLocation, url)});
+    QCOMPARE(starts, 0);
+}
+
+void tst_webapplauncher::openStartsWebAppThatIsNotRunning()
+{
+    const QString url = QStringLiteral("https://music.home.joonne.dev/app/");
+    QList<QStringList> started;
+
+    const bool opened = WebAppLauncher::open(QStringList{url}, QStringLiteral("/home/user/.local/share"),
+                                             [](const QString &) { return false; },
+                                             [&](const QStringList &command) { started << command; return true; });
+
+    QVERIFY(opened);
+    QCOMPARE(started, QList<QStringList>{WebAppLauncher::startCommand(url)});
 }
 
 QTEST_GUILESS_MAIN(tst_webapplauncher)

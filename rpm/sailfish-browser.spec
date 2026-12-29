@@ -140,6 +140,7 @@ fi
 %exclude %{_libdir}/libsailfishbrowser.so
 %{_sharedstatedir}/environment/nemo/*
 %{_libexecdir}/jolla-vault/units/vault-browser
+%{_libexecdir}/sailfish-browser/webapp-launcher
 %{_datadir}/jolla-vault/units/Browser.json
 %{_libdir}/qt5/qml/org/sailfishos/browser/settings
 %{_datadir}/jolla-settings/entries/browser.json

@@ -8,11 +8,18 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 namespace WebAppLauncher
 {
     QString url(const QStringList &arguments);
     QStringList startCommand(const QString &url);
     QString instanceSocket(const QString &genericDataLocation, const QString &url);
+
+    using HandOver = std::function<bool(const QString &socketPath)>;
+    using Start = std::function<bool(const QStringList &command)>;
+    bool open(const QStringList &arguments, const QString &genericDataLocation,
+              const HandOver &handOver, const Start &start);
 }
 
 #endif // WEBAPPLAUNCHER_H

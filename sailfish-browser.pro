@@ -9,6 +9,7 @@ desktop.path = /usr/share/applications
 
 dbus_service.files = org.sailfishos.browser.service \
                      org.sailfishos.browser.ui.service \
+                     org.sailfishos.browser.webapp.service \
                      org.sailfishos.captiveportal.service
 dbus_service.path = /usr/share/dbus-1/services
 

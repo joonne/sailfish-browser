@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.sailfishos.browser.webapp
+Exec=/usr/libexec/sailfish-browser/webapp-launcher

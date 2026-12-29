@@ -24,3 +24,13 @@ QString WebAppLauncher::instanceSocket(const QString &genericDataLocation, const
     return BrowserAppInfo::webAppInstanceSocket(
                 BrowserAppInfo::webAppProfile(genericDataLocation, BrowserAppInfo::webAppId(QUrl(url))));
 }
+
+bool WebAppLauncher::open(const QStringList &arguments, const QString &genericDataLocation,
+                          const HandOver &handOver, const Start &start)
+{
+    const QString webAppUrl = url(arguments);
+    if (webAppUrl.isEmpty()) {
+        return false;
+    }
+    return handOver(instanceSocket(genericDataLocation, webAppUrl)) || start(startCommand(webAppUrl));
+}

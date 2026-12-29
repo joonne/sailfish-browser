@@ -16,5 +16,6 @@ tests/auto/tst_*/tst_*
 tests/auto/tst_webview/qrc_*.cpp
 apps/browser/sailfish-browser
 apps/captiveportal/sailfish-captiveportal
+apps/webapplauncher/webapp-launcher
 backup-unit/vault-browser
 documentation.list
