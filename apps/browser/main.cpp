@@ -161,7 +161,7 @@ Q_DECL_EXPORT int main(int argc, char *argv[])
     if (BrowserAppInfo::webApp()) {
         const QString profile = BrowserAppInfo::profileName();
         QDir().mkpath(profile);
-        const QString socketPath = profile + QStringLiteral("/instance");
+        const QString socketPath = BrowserAppInfo::webAppInstanceSocket(profile);
 
         WebAppInstance *instance = new WebAppInstance(app.data());
         if (instance->handOver(socketPath)) {

@@ -5,6 +5,7 @@
 #include "browserappinfo.h"
 
 #include <QtTest>
+#include <QStandardPaths>
 #include <QStringList>
 
 class tst_browserappinfo : public QObject
@@ -16,6 +17,8 @@ private slots:
     void webAppUrl();
     void webAppLocation_data();
     void webAppLocation();
+    void webAppProfileIsTheWebAppsDataLocation();
+    void webAppInstanceSocket();
 };
 
 void tst_browserappinfo::webAppUrl_data()
@@ -61,6 +64,25 @@ void tst_browserappinfo::webAppLocation()
     QFETCH(QString, expectedLocation);
 
     QCOMPARE(BrowserAppInfo::webAppLocation(QStringLiteral("browser"), webAppId), expectedLocation);
+}
+
+// The web app launcher runs outside the sandbox and has to find the folder
+// the web app itself sees as its data location
+void tst_browserappinfo::webAppProfileIsTheWebAppsDataLocation()
+{
+    const QString webAppId = QStringLiteral("14077666a0b5");
+    QCoreApplication::setOrganizationName(QStringLiteral("org.sailfishos"));
+    QCoreApplication::setApplicationName(BrowserAppInfo::webAppLocation(QStringLiteral("browser"), webAppId));
+
+    QCOMPARE(BrowserAppInfo::webAppProfile(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation),
+                                           webAppId),
+             QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+}
+
+void tst_browserappinfo::webAppInstanceSocket()
+{
+    QCOMPARE(BrowserAppInfo::webAppInstanceSocket(QStringLiteral("/home/user/.local/share/org.sailfishos/browser/webapps/14077666a0b5")),
+             QStringLiteral("/home/user/.local/share/org.sailfishos/browser/webapps/14077666a0b5/instance"));
 }
 
 QTEST_GUILESS_MAIN(tst_browserappinfo)

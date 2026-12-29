@@ -91,3 +91,16 @@ QString BrowserAppInfo::webAppLocation(const QString &base, const QString &webAp
 {
     return webAppId.isEmpty() ? base : base + QStringLiteral("/webapps/") + webAppId;
 }
+
+// A web app's data location as the web app sees it, see main()
+QString BrowserAppInfo::webAppProfile(const QString &genericDataLocation, const QString &webAppId)
+{
+    return genericDataLocation + QStringLiteral("/org.sailfishos/")
+            + webAppLocation(QStringLiteral("browser"), webAppId);
+}
+
+// Where a running web app listens for later launches, see WebAppInstance
+QString BrowserAppInfo::webAppInstanceSocket(const QString &profile)
+{
+    return profile + QStringLiteral("/instance");
+}

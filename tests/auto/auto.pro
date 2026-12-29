@@ -12,7 +12,8 @@ SUBDIRS += tst_browserappinfo \
     tst_webpagefactory \
     tst_webutils \
     tst_webview \
-    tst_webappinstance
+    tst_webappinstance \
+    tst_webapplauncher
 
 OTHER_FILES += \
     *.xml
