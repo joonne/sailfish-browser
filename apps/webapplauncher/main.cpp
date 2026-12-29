@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
 
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.registerObject(QStringLiteral("/"), &service, QDBusConnection::ExportScriptableSlots)
-            || !bus.registerService(QStringLiteral("org.sailfishos.browser.webapp"))) {
+            || !bus.registerService(QStringLiteral("org.sailfishos.webapplauncher"))) {
         return 1;
     }
 

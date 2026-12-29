@@ -10,7 +10,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 
-Q_LOGGING_CATEGORY(lcWebAppLauncherLog, "org.sailfishos.browser.webapp", QtWarningMsg)
+Q_LOGGING_CATEGORY(lcWebAppLauncherLog, "org.sailfishos.webapplauncher", QtWarningMsg)
 
 WebAppLauncherService::WebAppLauncherService(QObject *parent)
     : QObject(parent)

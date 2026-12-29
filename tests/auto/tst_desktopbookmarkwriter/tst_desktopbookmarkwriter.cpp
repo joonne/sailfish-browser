@@ -34,8 +34,8 @@ private slots:
     void webAppId();
     void webAppDesktopEntry_data();
     void webAppDesktopEntry();
-    void webAppDesktopEntryExec_data();
-    void webAppDesktopEntryExec();
+    void webAppDesktopEntryFixedArgs_data();
+    void webAppDesktopEntryFixedArgs();
     void saveAsWebAppWritesDesktopFile();
     void cleanupTestCase();
 
@@ -176,14 +176,18 @@ void tst_desktopbookmarkwriter::webAppDesktopEntry_data()
                 "Type=Application\n"
                 "Name=Navidrome\n"
                 "Icon=/home/user/icon.png\n"
-                // Runs under sailfish-browser-webapp.desktop's sandbox and
-                // executable, which the launcher tells apart from the browser.
-                // Web apps share that executable, so each handles its own
-                // single instance
-                "Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
-                "/usr/bin/sailfish-browser-webapp \"webapp:https://music.home.joonne.dev/app/\"\n"
                 "Comment=Navidrome\n"
-                "X-Nemo-Application-Type=no-invoker\n"
+                // Calls the web app launcher service instead of starting a
+                // process, so lipstick shows no empty cover while the running
+                // web app comes to the front. The service name must not start
+                // with org.sailfishos.browser, which lipstick takes for the
+                // browser app and shows that app's loading cover
+                "X-Maemo-Service=org.sailfishos.webapplauncher\n"
+                "X-Maemo-Object-Path=/\n"
+                "X-Maemo-Method=org.sailfishos.webapplauncher.open\n"
+                "X-Maemo-Fixed-Args=https://music.home.joonne.dev/app/\n"
+                // Web apps share one executable, which the launcher matches
+                // running apps by
                 "X-Nemo-Single-Instance=no\n");
 
     QTest::newRow("web app") << "https://music.home.joonne.dev/app/" << "Navidrome"
@@ -203,35 +207,34 @@ void tst_desktopbookmarkwriter::webAppDesktopEntry()
     QCOMPARE(DesktopBookmarkWriter::webAppDesktopEntry(url, title, icon), expected);
 }
 
-void tst_desktopbookmarkwriter::webAppDesktopEntryExec_data()
+void tst_desktopbookmarkwriter::webAppDesktopEntryFixedArgs_data()
 {
     QTest::addColumn<QString>("url");
     QTest::addColumn<QString>("expectedArgument");
 
-    // Desktop Entry spec: the URL is one double-quoted argument, "%" is a
-    // field code ("%%"), and "$" is escaped once for quoting and once more
-    // by the general string escapes ("\\$" in the file)
+    // The URL goes to the launcher service as it is: no Exec field codes or
+    // quoting apply, and percent-encoding leaves no string escapes to make
     QTest::newRow("query and fragment") << "https://h.example/app/?a=1&b=2#/x"
-                                        << "\"webapp:https://h.example/app/?a=1&b=2#/x\"";
-    QTest::newRow("percent encoded") << "https://h.example/a%20b" << "\"webapp:https://h.example/a%%20b\"";
-    QTest::newRow("space") << "https://h.example/a b" << "\"webapp:https://h.example/a%%20b\"";
-    QTest::newRow("double quote") << "https://h.example/a\"b" << "\"webapp:https://h.example/a%%22b\"";
-    QTest::newRow("dollar") << "https://h.example/?p=$x" << "\"webapp:https://h.example/?p=\\\\$x\"";
+                                        << "https://h.example/app/?a=1&b=2#/x";
+    QTest::newRow("percent encoded") << "https://h.example/a%20b" << "https://h.example/a%20b";
+    QTest::newRow("space") << "https://h.example/a b" << "https://h.example/a%20b";
+    QTest::newRow("double quote") << "https://h.example/a\"b" << "https://h.example/a%22b";
+    QTest::newRow("dollar") << "https://h.example/?p=$x" << "https://h.example/?p=$x";
+    // Fixed args are a ";" separated list, so a ";" would split the URL
+    QTest::newRow("semicolon") << "https://h.example/a;b?c=1;2" << "https://h.example/a%3Bb?c=1%3B2";
 }
 
-void tst_desktopbookmarkwriter::webAppDesktopEntryExec()
+void tst_desktopbookmarkwriter::webAppDesktopEntryFixedArgs()
 {
     QFETCH(QString, url);
     QFETCH(QString, expectedArgument);
 
     const QStringList lines = DesktopBookmarkWriter::webAppDesktopEntry(url, QStringLiteral("T"), QString())
             .split(QLatin1Char('\n'));
-    const QString prefix = QStringLiteral("Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
-                                          "/usr/bin/sailfish-browser-webapp ");
-    QStringList exec = lines.filter(QRegularExpression(QStringLiteral("^Exec=")));
-    QCOMPARE(exec.size(), 1);
-    QVERIFY(exec.first().startsWith(prefix));
-    QCOMPARE(exec.first().mid(prefix.size()), expectedArgument);
+    const QString prefix = QStringLiteral("X-Maemo-Fixed-Args=");
+    const QStringList fixedArgs = lines.filter(QRegularExpression(QStringLiteral("^X-Maemo-Fixed-Args=")));
+    QCOMPARE(fixedArgs.size(), 1);
+    QCOMPARE(fixedArgs.first().mid(prefix.size()), expectedArgument);
 }
 
 static QString readFile(const QString &path)

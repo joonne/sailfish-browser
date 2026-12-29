@@ -174,37 +174,27 @@ QString DesktopBookmarkWriter::webAppId(const QUrl &url)
     return BrowserAppInfo::webAppId(url);
 }
 
-// One double-quoted Exec argument per the Desktop Entry spec. Percent-encoding
-// leaves "$" as the only character that needs quoting, escaped once for the
-// quotes and once for the general string escapes; "%" is a field code
-static QString desktopExecArgument(const QString &argument)
-{
-    QString escaped = argument;
-    escaped.replace(QLatin1Char('$'), QLatin1String("\\\\$"));
-    escaped.replace(QLatin1Char('%'), QLatin1String("%%"));
-    return QLatin1Char('"') + escaped + QLatin1Char('"');
-}
-
-// Lipstick refuses launchers in the home directory that ask for a sandbox of
-// their own, so web apps run under sailfish-browser-webapp.desktop's sandbox,
-// which only accepts its "sailfish-browser-webapp %U" command line. The
-// launcher matches running apps by executable, so the browser and web apps
-// need different ones; web apps share theirs and handle single instance
-// themselves
+// Web app launchers call the web app launcher service, which hands over to
+// the running web app or starts it under sailfish-browser-webapp.desktop's
+// sandbox. Lipstick shows no empty cover for a D-Bus launch, and it matches
+// running apps by executable, which all web apps share. The service name must
+// not start with org.sailfishos.browser: lipstick takes such a call for the
+// browser app and shows its loading cover. The URL is the service's fixed
+// argument, and fixed args are a ";" separated list
 QString DesktopBookmarkWriter::webAppDesktopEntry(const QString &url, const QString &title, const QString &icon)
 {
-    const QString webAppArgument = desktopExecArgument(
-                QStringLiteral("webapp:") + QUrl(url.trimmed()).toString(QUrl::FullyEncoded));
+    const QString webAppUrl = QUrl(url.trimmed()).toString(QUrl::FullyEncoded)
+            .replace(QLatin1Char(';'), QLatin1String("%3B"));
     return QString("[Desktop Entry]\n"
                    "Type=Application\n"
                    "Name=%1\n"
                    "Icon=%2\n"
-                   "Exec=/usr/bin/sailjail --profile=sailfish-browser-webapp -- "
-                   "/usr/bin/sailfish-browser-webapp %3\n"
-                   "Comment=%4\n"
-                   "X-Nemo-Application-Type=no-invoker\n"
-                   "X-Nemo-Single-Instance=no\n").arg(title.trimmed(), icon,
-                                                               webAppArgument, title.trimmed());
+                   "Comment=%1\n"
+                   "X-Maemo-Service=org.sailfishos.webapplauncher\n"
+                   "X-Maemo-Object-Path=/\n"
+                   "X-Maemo-Method=org.sailfishos.webapplauncher.open\n"
+                   "X-Maemo-Fixed-Args=%3\n"
+                   "X-Nemo-Single-Instance=no\n").arg(title.trimmed(), icon, webAppUrl);
 }
 
 QString DesktopBookmarkWriter::writeWebApp(const QString &url, const QString &title, const QString &icon)

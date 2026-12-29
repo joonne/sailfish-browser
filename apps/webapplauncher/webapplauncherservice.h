@@ -13,7 +13,7 @@
 class WebAppLauncherService : public QObject
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.sailfishos.browser.webapp")
+    Q_CLASSINFO("D-Bus Interface", "org.sailfishos.webapplauncher")
 
 public:
     explicit WebAppLauncherService(QObject *parent = nullptr);
