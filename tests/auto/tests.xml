@@ -28,6 +28,9 @@
            <case manual="false" name="webapplauncher">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_webapplauncher</step>
            </case>
+           <case manual="false" name="webappmanifest">
+               <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_webappmanifest</step>
+           </case>
            <case manual="false" name="desktopbookmarkwriter">
                <step>cd /opt/tests/sailfish-browser/auto/ &amp;&amp; ./tst_desktopbookmarkwriter</step>
            </case>
