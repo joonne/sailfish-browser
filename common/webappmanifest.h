@@ -37,6 +37,12 @@ struct Manifest
 
 std::optional<Manifest> parse(const QVariantMap &processed);
 
+// The name to show under the app grid icon, empty if the manifest has none
+QString launcherTitle(const Manifest &manifest);
+
+// The icon to draw at size x size pixels in the app grid, an empty URL if none fits
+QUrl launcherIcon(const QList<Icon> &icons, int size);
+
 }
 
 #endif // WEBAPPMANIFEST_H

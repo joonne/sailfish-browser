@@ -133,32 +133,48 @@ Item {
                 onClicked: {
                     overlay.animator.showChrome()
                     var page = webView.contentItem
+                    var stack = pageStack
+                    var writer = desktopBookmarkWriter
 
-                    if (!page.favicon) {
-                        var stack = pageStack
-                        var writer = desktopBookmarkWriter
-
-                        function handleThumbnailResult(data) {
-                            stack.animatorPush("SaveAsWebAppDialog.qml", {
-                                "url": page.url,
-                                "title": page.title,
-                                "icon": data,
-                                "desktopBookmarkWriter": writer,
-                                "bookmarkWriterParent": stack
-                            })
-                        }
-
-                        page.onThumbnailResult.connect(handleThumbnailResult)
-                        page.grabThumbnail(Qt.size(256, 256))
-                    } else {
-                        pageStack.animatorPush("SaveAsWebAppDialog.qml", {
-                            "url": url,
-                            "title": title,
-                            "icon": page.favicon,
-                            "desktopBookmarkWriter": desktopBookmarkWriter,
-                            "bookmarkWriterParent": pageStack
+                    function openDialog(saveUrl, saveTitle, icon) {
+                        stack.animatorPush("SaveAsWebAppDialog.qml", {
+                            "url": saveUrl,
+                            "title": saveTitle,
+                            "icon": icon,
+                            "desktopBookmarkWriter": writer,
+                            "bookmarkWriterParent": stack
                         })
                     }
+
+                    function openDialogWithPageIcon(saveUrl, saveTitle) {
+                        if (page.favicon) {
+                            openDialog(saveUrl, saveTitle, page.favicon)
+                            return
+                        }
+
+                        function handleThumbnailResult(data) {
+                            page.thumbnailResult.disconnect(handleThumbnailResult)
+                            openDialog(saveUrl, saveTitle, data)
+                        }
+
+                        page.thumbnailResult.connect(handleThumbnailResult)
+                        page.grabThumbnail(Qt.size(256, 256))
+                    }
+
+                    // The site's manifest names the app, its icon and start page
+                    function handleManifest(manifestTitle, manifestUrl, manifestIcon) {
+                        page.webAppManifestReady.disconnect(handleManifest)
+                        var saveUrl = manifestUrl || page.url
+                        var saveTitle = manifestTitle || page.title
+                        if (manifestIcon) {
+                            openDialog(saveUrl, saveTitle, manifestIcon)
+                        } else {
+                            openDialogWithPageIcon(saveUrl, saveTitle)
+                        }
+                    }
+
+                    page.webAppManifestReady.connect(handleManifest)
+                    page.requestWebAppManifest(Theme.iconSizeLauncher)
                 }
             }
 

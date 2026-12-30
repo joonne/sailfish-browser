@@ -4,6 +4,8 @@
 
 #include "webappmanifest.h"
 
+#include <algorithm>
+
 // Gecko resolves the manifest's URLs, so anything else is not one of them
 static std::optional<QUrl> absoluteUrl(const QVariant &value)
 {
@@ -59,4 +61,43 @@ std::optional<WebAppManifest::Manifest> WebAppManifest::parse(const QVariantMap 
         color(processed.value(QStringLiteral("background_color"))),
         icons(processed.value(QStringLiteral("icons")))
     };
+}
+
+// The largest of an icon's "WxH" sizes, 0 for none or "any"
+static int pixelSize(const WebAppManifest::Icon &icon)
+{
+    int largest = 0;
+    for (const QString &size : icon.sizes) {
+        const QStringList widthAndHeight = size.split(QLatin1Char('x'));
+        if (widthAndHeight.size() == 2) {
+            largest = std::max({ largest, widthAndHeight.at(0).toInt(), widthAndHeight.at(1).toInt() });
+        }
+    }
+    return largest;
+}
+
+QUrl WebAppManifest::launcherIcon(const QList<Icon> &icons, int size)
+{
+    // Maskable icons need a mask the app grid does not apply
+    QList<Icon> candidates;
+    std::copy_if(icons.cbegin(), icons.cend(), std::back_inserter(candidates), [](const Icon &icon) {
+        return icon.purpose.contains(QStringLiteral("any"));
+    });
+    if (candidates.isEmpty()) {
+        return QUrl();
+    }
+
+    // The smallest that is big enough, else the largest
+    const auto smallerFirst = [](const Icon &a, const Icon &b) { return pixelSize(a) < pixelSize(b); };
+    std::stable_sort(candidates.begin(), candidates.end(), smallerFirst);
+    const auto bigEnough = std::find_if(candidates.cbegin(), candidates.cend(), [size](const Icon &icon) {
+        return pixelSize(icon) >= size;
+    });
+    return bigEnough != candidates.cend() ? bigEnough->src : candidates.last().src;
+}
+
+QString WebAppManifest::launcherTitle(const Manifest &manifest)
+{
+    const QString shortName = manifest.shortName.trimmed();
+    return shortName.isEmpty() ? manifest.name.trimmed() : shortName;
 }

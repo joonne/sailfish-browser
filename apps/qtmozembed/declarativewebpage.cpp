@@ -14,11 +14,14 @@
 #include "browserpaths.h"
 #include "faviconmanager.h"
 #include "logging.h"
+#include "webappmanifest.h"
 
 #include <qmozwindow.h>
 #include <qmozsecurity.h>
 
 #include <QBuffer>
+#include <QJsonDocument>
+#include <QTimer>
 #include <QGuiApplication>
 #include <QtConcurrent>
 
@@ -32,6 +35,11 @@
 #define LINK_ADD_SEARCH "Link:AddSearch"
 #define FIND_MESSAGE "embed:find"
 #define OPEN_LINK "embed:OpenLink"
+#define WEBAPP_MANIFEST_MESSAGE "embed:webapp-manifest"
+#define WEBAPP_ICON_MESSAGE "embed:webapp-icon"
+
+// How long saving a web app waits for the page's manifest and icon
+static const int WebAppManifestTimeout = 5000;
 
 static bool isBlack(QRgb rgb)
 {
@@ -83,6 +91,12 @@ DeclarativeWebPage::DeclarativeWebPage(QObject *parent)
                  : QStringLiteral("sailfish-browser"));
     loadFrameScript(sharedPath + QStringLiteral("/ViewportFit.js"));
     loadFrameScript(sharedPath + QStringLiteral("/PageMetadata.js"));
+
+    if (!BrowserAppInfo::captivePortal()) {
+        addMessageListener(WEBAPP_MANIFEST_MESSAGE);
+        addMessageListener(WEBAPP_ICON_MESSAGE);
+        loadFrameScript(sharedPath + QStringLiteral("/WebAppManifest.js"));
+    }
 
     if (BrowserAppInfo::captivePortal()) {
         addMessageListener(OPEN_LINK);
@@ -575,6 +589,58 @@ QString DeclarativeWebPage::saveToFile(const QImage &image, const QString &path)
     }
 }
 
+void DeclarativeWebPage::requestWebAppManifest(int iconSize)
+{
+    const int request = ++m_webAppManifestRequest;
+    m_webAppIconSize = iconSize;
+    m_webAppTitle.clear();
+    m_webAppUrl.clear();
+    sendAsyncMessage(QStringLiteral("embedui:webapp-manifest"), QVariantMap { { QStringLiteral("id"), request } });
+    // Save without the manifest rather than not at all
+    QTimer::singleShot(WebAppManifestTimeout, this, [this, request]() {
+        if (request == m_webAppManifestRequest) {
+            m_webAppTitle.clear();
+            m_webAppUrl.clear();
+            finishWebAppManifest(request, QString());
+        }
+    });
+}
+
+void DeclarativeWebPage::onWebAppManifest(int request, const QString &json)
+{
+    if (request != m_webAppManifestRequest) {
+        return;
+    }
+
+    const std::optional<WebAppManifest::Manifest> manifest = WebAppManifest::parse(
+                QJsonDocument::fromJson(json.toUtf8()).toVariant().toMap());
+    if (!manifest) {
+        finishWebAppManifest(request, QString());
+        return;
+    }
+
+    m_webAppTitle = WebAppManifest::launcherTitle(*manifest);
+    m_webAppUrl = manifest->startUrl.toString();
+    const QUrl icon = WebAppManifest::launcherIcon(manifest->icons, m_webAppIconSize);
+    if (icon.isEmpty()) {
+        finishWebAppManifest(request, QString());
+    } else {
+        sendAsyncMessage(QStringLiteral("embedui:webapp-icon"), QVariantMap {
+                             { QStringLiteral("id"), request },
+                             { QStringLiteral("src"), icon.toString() } });
+    }
+}
+
+void DeclarativeWebPage::finishWebAppManifest(int request, const QString &icon)
+{
+    if (request != m_webAppManifestRequest) {
+        return;
+    }
+    // Answered, ignore what still arrives for it
+    ++m_webAppManifestRequest;
+    emit webAppManifestReady(m_webAppTitle, m_webAppUrl, icon);
+}
+
 void DeclarativeWebPage::onRecvAsyncMessage(const QString& message, const QVariant& data)
 {
     if (message == QLatin1String(FULLSCREEN_MESSAGE)) {
@@ -589,6 +655,15 @@ void DeclarativeWebPage::onRecvAsyncMessage(const QString& message, const QVaria
         if (metadataUrl.isEmpty() || metadataUrl == url().toString()) {
             updateMetadataTitle(metadata.value(QStringLiteral("title")).toString());
         }
+    } else if (message == QLatin1String(WEBAPP_MANIFEST_MESSAGE)) {
+        const QVariantMap reply = data.toMap();
+        onWebAppManifest(reply.value(QStringLiteral("id")).toInt(),
+                         reply.value(QStringLiteral("json")).toString());
+    } else if (message == QLatin1String(WEBAPP_ICON_MESSAGE)) {
+        const QVariantMap reply = data.toMap();
+        const QString icon = reply.value(QStringLiteral("icon")).toString();
+        finishWebAppManifest(reply.value(QStringLiteral("id")).toInt(),
+                             icon.startsWith(QLatin1String("data:image/")) ? icon : QString());
     } else if (message == QLatin1String(VIEWPORT_FIT_MESSAGE)) {
         QVariantMap viewportFitInfo = data.toMap();
         setViewportFit(viewportFitInfo.value(QStringLiteral("viewportFit")).toString());

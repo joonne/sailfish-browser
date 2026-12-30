@@ -87,6 +87,8 @@ public:
     Q_INVOKABLE void grabToFile(const QSize& size);
     Q_INVOKABLE void grabThumbnail(const QSize& size);
     Q_INVOKABLE void forceChrome(bool forcedChrome);
+    // Emits webAppManifestReady(), with empty values for a page without a manifest
+    Q_INVOKABLE void requestWebAppManifest(int iconSize);
 
 signals:
     void contentOrientationChanged(Qt::ScreenOrientation orientation);
@@ -97,6 +99,7 @@ signals:
     void resurrectedContentRectChanged();
     void fileGrabWritten(const QString &fileName);
     void thumbnailResult(const QString &data);
+    void webAppManifestReady(const QString &title, const QString &url, const QString &icon);
 
     void virtualKeyboardHeightChanged();
     void toolbarHeightChanged();
@@ -129,6 +132,8 @@ private:
     void setSafeAreaInsetUsage(int usage);
     void setThemeColor(const QColor &color);
     void updateMetadataTitle(const QString &title);
+    void onWebAppManifest(int request, const QString &json);
+    void finishWebAppManifest(int request, const QString &icon);
 
     QPointer<DeclarativeWebContainer> m_container;
     // Tab data fetched upon web page initialization. It never changes afterwards.
@@ -153,6 +158,12 @@ private:
     QColor m_themeColor;
 
     QMozSecurity m_security;
+
+    // The pending requestWebAppManifest(), later replies are for an earlier one
+    int m_webAppManifestRequest = 0;
+    int m_webAppIconSize = 0;
+    QString m_webAppTitle;
+    QString m_webAppUrl;
 };
 
 QDebug operator<<(QDebug, const DeclarativeWebPage *);
