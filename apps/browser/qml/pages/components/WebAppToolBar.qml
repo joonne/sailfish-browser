@@ -13,6 +13,8 @@ Column {
     id: toolBarRow
 
     property string url
+    // The page is not the web app's, show where it is and the way back
+    property bool outOfScope
     readonly property real rowHeight: height
     readonly property int maxRowCount: 1
 
@@ -36,6 +38,7 @@ Column {
     signal showChrome
     signal closeRequested
     signal openInBrowser
+    signal returnToWebApp
 
     width: parent.width
 
@@ -55,9 +58,20 @@ Column {
             onTapped: webView.goBack()
         }
 
+        Shared.ExpandingButton {
+            id: homeButton
+
+            height: parent.height
+            expandedWidth: toolBarRow.iconWidth
+            icon.source: "image://theme/icon-m-home"
+            active: toolBarRow.outOfScope
+            onTapped: toolBarRow.returnToWebApp()
+        }
+
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: toolBarRow.width - (menuButton.width + backIcon.width + reloadButton.width) + Theme.paddingMedium
+            width: toolBarRow.width - (menuButton.width + backIcon.width + homeButton.width + reloadButton.width)
+                   + Theme.paddingMedium
             color: Theme.highlightColor
 
             text: {

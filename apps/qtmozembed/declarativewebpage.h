@@ -30,6 +30,8 @@ class DeclarativeWebPage : public QMozOpenGLWebPage
     Q_OBJECT
     Q_PROPERTY(DeclarativeWebContainer* container READ container NOTIFY containerChanged FINAL)
     Q_PROPERTY(int tabId READ tabId NOTIFY tabIdChanged FINAL)
+    // In a web app, whether the page is outside the web app's scope
+    Q_PROPERTY(bool outOfScope READ outOfScope NOTIFY outOfScopeChanged FINAL)
     Q_PROPERTY(bool fullscreen READ fullscreen NOTIFY fullscreenChanged FINAL)
     Q_PROPERTY(bool forcedChrome READ forcedChrome NOTIFY forcedChromeChanged FINAL)
     Q_PROPERTY(QVariant resurrectedContentRect READ resurrectedContentRect WRITE setResurrectedContentRect NOTIFY resurrectedContentRectChanged)
@@ -82,6 +84,7 @@ public:
 
     bool fullscreen() const;
     bool forcedChrome() const;
+    bool outOfScope() const;
 
     Q_INVOKABLE void loadTab(const QString &newUrl, bool force, bool fromExternal);
     Q_INVOKABLE void grabToFile(const QSize& size);
@@ -89,6 +92,8 @@ public:
     Q_INVOKABLE void forceChrome(bool forcedChrome);
     // Emits webAppManifestReady(), with empty values for a page without a manifest
     Q_INVOKABLE void requestWebAppManifest(int iconSize);
+    // Loads the page the web app was launched at
+    Q_INVOKABLE void returnToWebApp();
 
 signals:
     void contentOrientationChanged(Qt::ScreenOrientation orientation);
@@ -96,6 +101,7 @@ signals:
     void tabIdChanged();
     void fullscreenChanged();
     void forcedChromeChanged();
+    void outOfScopeChanged();
     void resurrectedContentRectChanged();
     void fileGrabWritten(const QString &fileName);
     void thumbnailResult(const QString &data);
@@ -134,6 +140,9 @@ private:
     void updateMetadataTitle(const QString &title);
     void onWebAppManifest(int request, const QString &json);
     void finishWebAppManifest(int request, const QString &icon);
+    void requestWebAppScope();
+    void onWebAppScope(const QString &json);
+    void updateOutOfScope();
 
     QPointer<DeclarativeWebContainer> m_container;
     // Tab data fetched upon web page initialization. It never changes afterwards.
@@ -164,6 +173,11 @@ private:
     int m_webAppIconSize = 0;
     QString m_webAppTitle;
     QString m_webAppUrl;
+
+    // In a web app, the scope pages belong to, see WebAppManifest::webAppScope()
+    QUrl m_webAppScope;
+    bool m_webAppScopeRequested = false;
+    bool m_outOfScope = false;
 };
 
 QDebug operator<<(QDebug, const DeclarativeWebPage *);

@@ -21,6 +21,10 @@ private slots:
     void launcherTitle();
     void launcherIcon_data();
     void launcherIcon();
+    void inScope_data();
+    void inScope();
+    void webAppScope_data();
+    void webAppScope();
     void rejectsWhatIsNotAProcessedManifest_data();
     void rejectsWhatIsNotAProcessedManifest();
 };
@@ -175,6 +179,73 @@ void tst_webappmanifest::launcherIcon()
     QFETCH(QString, expected);
 
     QCOMPARE(WebAppManifest::launcherIcon(icons, size), QUrl(expected));
+}
+
+void tst_webappmanifest::inScope_data()
+{
+    QTest::addColumn<QString>("scope");
+    QTest::addColumn<QString>("url");
+    QTest::addColumn<bool>("expected");
+
+    const QString navidrome = QStringLiteral("https://music.home.joonne.dev/app/");
+    QTest::newRow("scope itself") << navidrome << navidrome << true;
+    QTest::newRow("page under scope") << navidrome
+            << "https://music.home.joonne.dev/app/#/album/recentlyAdded?sort=recently_added" << true;
+    QTest::newRow("query and fragment ignored") << navidrome
+            << "https://music.home.joonne.dev/app/index.html?x=1#y" << true;
+    QTest::newRow("path above scope") << navidrome << "https://music.home.joonne.dev/" << false;
+    QTest::newRow("sibling path") << navidrome << "https://music.home.joonne.dev/rest/ping" << false;
+    QTest::newRow("other host, OAuth login") << "https://music.youtube.com/"
+            << "https://accounts.google.com/signin" << false;
+    QTest::newRow("subdomain") << "https://youtube.com/" << "https://music.youtube.com/" << false;
+    QTest::newRow("other scheme") << "https://music.youtube.com/" << "http://music.youtube.com/" << false;
+    QTest::newRow("other port") << "https://h.example/" << "https://h.example:8443/" << false;
+    QTest::newRow("default port written out") << "https://h.example/" << "https://h.example:443/" << true;
+}
+
+void tst_webappmanifest::inScope()
+{
+    QFETCH(QString, scope);
+    QFETCH(QString, url);
+    QFETCH(bool, expected);
+
+    QCOMPARE(WebAppManifest::inScope(QUrl(scope), QUrl(url)), expected);
+}
+
+void tst_webappmanifest::webAppScope_data()
+{
+    QTest::addColumn<QString>("manifestScope");
+    QTest::addColumn<bool>("hasManifest");
+    QTest::addColumn<QString>("launchUrl");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("manifest scope covers the web app")
+            << "https://music.home.joonne.dev/app/" << true
+            << "https://music.home.joonne.dev/app/" << "https://music.home.joonne.dev/app/";
+    QTest::newRow("no manifest, the web app's origin")
+            << "" << false
+            << "https://en.wikipedia.org/wiki/Main_Page" << "https://en.wikipedia.org/";
+    QTest::newRow("another site's manifest, the web app's origin")
+            << "https://accounts.google.com/" << true
+            << "https://music.youtube.com/?source=pwa" << "https://music.youtube.com/";
+    QTest::newRow("origin keeps the port")
+            << "" << false
+            << "https://h.example:8443/app/" << "https://h.example:8443/";
+}
+
+void tst_webappmanifest::webAppScope()
+{
+    QFETCH(QString, manifestScope);
+    QFETCH(bool, hasManifest);
+    QFETCH(QString, launchUrl);
+    QFETCH(QString, expected);
+
+    std::optional<WebAppManifest::Manifest> manifest;
+    if (hasManifest) {
+        manifest = WebAppManifest::Manifest();
+        manifest->scope = QUrl(manifestScope);
+    }
+    QCOMPARE(WebAppManifest::webAppScope(manifest, QUrl(launchUrl)), QUrl(expected));
 }
 
 void tst_webappmanifest::rejectsWhatIsNotAProcessedManifest_data()

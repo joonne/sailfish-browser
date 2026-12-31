@@ -40,6 +40,8 @@
 
 // How long saving a web app waits for the page's manifest and icon
 static const int WebAppManifestTimeout = 5000;
+// The manifest request that learns a web app's scope, saving one counts up from 1
+static const int WebAppScopeRequest = -1;
 
 static bool isBlack(QRgb rgb)
 {
@@ -104,6 +106,7 @@ DeclarativeWebPage::DeclarativeWebPage(QObject *parent)
     }
 
     if (BrowserAppInfo::webApp()) {
+        m_webAppScope = WebAppManifest::webAppScope(std::nullopt, QUrl(BrowserAppInfo::webAppUrl()));
         loadFrameScript("file:///usr/share/sailfish-browser/data/media-control.js");
         addMessageListener("embed:media-session-metadata");
     }
@@ -176,6 +179,8 @@ void DeclarativeWebPage::setInitialState(const Tab& tab, bool privateMode)
 
 void DeclarativeWebPage::onUrlChanged()
 {
+    updateOutOfScope();
+
     // Only update resolved urls for navigation history.
     bool urlResolved = isUrlResolved();
     if (urlResolved) {
@@ -641,6 +646,49 @@ void DeclarativeWebPage::finishWebAppManifest(int request, const QString &icon)
     emit webAppManifestReady(m_webAppTitle, m_webAppUrl, icon);
 }
 
+bool DeclarativeWebPage::outOfScope() const
+{
+    return m_outOfScope;
+}
+
+void DeclarativeWebPage::returnToWebApp()
+{
+    load(BrowserAppInfo::webAppUrl(), false);
+}
+
+// Once per web app run, from a page of the web app's own: a login page's
+// manifest would be another app's
+void DeclarativeWebPage::requestWebAppScope()
+{
+    if (!BrowserAppInfo::webApp() || m_webAppScopeRequested || m_outOfScope) {
+        return;
+    }
+    m_webAppScopeRequested = true;
+    sendAsyncMessage(QStringLiteral("embedui:webapp-manifest"),
+                     QVariantMap { { QStringLiteral("id"), WebAppScopeRequest } });
+}
+
+void DeclarativeWebPage::onWebAppScope(const QString &json)
+{
+    m_webAppScope = WebAppManifest::webAppScope(
+                WebAppManifest::parse(QJsonDocument::fromJson(json.toUtf8()).toVariant().toMap()),
+                QUrl(BrowserAppInfo::webAppUrl()));
+    updateOutOfScope();
+}
+
+void DeclarativeWebPage::updateOutOfScope()
+{
+    // Only web pages: about:blank and the like while loading belong to no one
+    const QUrl pageUrl = url();
+    const bool outOfScope = BrowserAppInfo::webApp()
+            && (pageUrl.scheme() == QLatin1String("https") || pageUrl.scheme() == QLatin1String("http"))
+            && !WebAppManifest::inScope(m_webAppScope, pageUrl);
+    if (m_outOfScope != outOfScope) {
+        m_outOfScope = outOfScope;
+        emit outOfScopeChanged();
+    }
+}
+
 void DeclarativeWebPage::onRecvAsyncMessage(const QString& message, const QVariant& data)
 {
     if (message == QLatin1String(FULLSCREEN_MESSAGE)) {
@@ -649,6 +697,7 @@ void DeclarativeWebPage::onRecvAsyncMessage(const QString& message, const QVaria
         QString docuri = data.toMap().value("docuri").toString();
         if (docuri.startsWith("about:neterror") && !docuri.contains("e=netOffline"))
             emit neterror();
+        requestWebAppScope();
     } else if (message == QLatin1String(PAGE_METADATA_MESSAGE)) {
         const QVariantMap metadata = data.toMap();
         const QString metadataUrl = metadata.value(QStringLiteral("url")).toString();
@@ -657,8 +706,13 @@ void DeclarativeWebPage::onRecvAsyncMessage(const QString& message, const QVaria
         }
     } else if (message == QLatin1String(WEBAPP_MANIFEST_MESSAGE)) {
         const QVariantMap reply = data.toMap();
-        onWebAppManifest(reply.value(QStringLiteral("id")).toInt(),
-                         reply.value(QStringLiteral("json")).toString());
+        const int request = reply.value(QStringLiteral("id")).toInt();
+        const QString json = reply.value(QStringLiteral("json")).toString();
+        if (request == WebAppScopeRequest) {
+            onWebAppScope(json);
+        } else {
+            onWebAppManifest(request, json);
+        }
     } else if (message == QLatin1String(WEBAPP_ICON_MESSAGE)) {
         const QVariantMap reply = data.toMap();
         const QString icon = reply.value(QStringLiteral("icon")).toString();

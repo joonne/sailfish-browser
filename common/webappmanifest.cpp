@@ -101,3 +101,27 @@ QString WebAppManifest::launcherTitle(const Manifest &manifest)
     const QString shortName = manifest.shortName.trimmed();
     return shortName.isEmpty() ? manifest.name.trimmed() : shortName;
 }
+
+static int portOrDefault(const QUrl &url)
+{
+    return url.port(url.scheme() == QLatin1String("https") ? 443
+                    : url.scheme() == QLatin1String("http") ? 80 : -1);
+}
+
+bool WebAppManifest::inScope(const QUrl &scope, const QUrl &url)
+{
+    return url.scheme() == scope.scheme()
+            && url.host() == scope.host()
+            && portOrDefault(url) == portOrDefault(scope)
+            && url.path().startsWith(scope.path());
+}
+
+QUrl WebAppManifest::webAppScope(const std::optional<Manifest> &manifest, const QUrl &launchUrl)
+{
+    // A manifest of the page the web app happened to be on, a login for example
+    if (manifest && inScope(manifest->scope, launchUrl)) {
+        return manifest->scope;
+    }
+    return launchUrl.resolved(QUrl(QStringLiteral("/")))
+            .adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo);
+}

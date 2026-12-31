@@ -78,8 +78,14 @@ Shared.Background {
         x: Theme.horizontalPageMargin
         width: parent.width - 2 * x
         url: webView.contentItem && webView.contentItem.url || ""
+        outOfScope: !!webView.contentItem && webView.contentItem.outOfScope
         onShowChrome: overlayAnimator.showChrome()
         onCloseRequested: Qt.quit()
         onOpenInBrowser: Qt.openUrlExternally(webView.contentItem ? webView.contentItem.url : "")
+        onReturnToWebApp: {
+            if (webView.contentItem) {
+                webView.contentItem.returnToWebApp()
+            }
+        }
     }
 }

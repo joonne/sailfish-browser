@@ -241,8 +241,21 @@ Page {
 
         interval: 4000
         onTriggered: {
-            if (overlay.animator.opened && !webView.loading) {
+            // Outside the web app the address stays in sight
+            if (overlay.animator.opened && !webView.loading && !overlay.toolBar.outOfScope) {
                 overlay.animator.showFullscreen()
+            }
+        }
+    }
+
+    // Leaving the web app's scope shows where the page is
+    Connections {
+        target: overlay.toolBar
+        onOutOfScopeChanged: {
+            if (overlay.toolBar.outOfScope) {
+                overlay.animator.showChrome()
+            } else {
+                chromeAutoHideTimer.restart()
             }
         }
     }
