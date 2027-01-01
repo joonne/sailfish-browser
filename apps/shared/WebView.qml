@@ -31,7 +31,9 @@ WebContainer {
     readonly property bool moving: contentItem && contentItem.moving
     property bool portrait: true
     property bool contentFullscreen: contentItem && contentItem.fullscreen
-    property bool needChrome: !contentItem || (contentItem.chrome && !contentItem.fullscreen)
+    // A web app whose manifest asks for no browser controls gets them only outside its scope
+    property bool needChrome: !contentItem || (contentItem.chrome && !contentItem.fullscreen
+                                               && (!webAppMode || contentItem.browserControls || contentItem.outOfScope))
     property real fullscreenHeight
     property bool imOpened
     property real toolbarHeight

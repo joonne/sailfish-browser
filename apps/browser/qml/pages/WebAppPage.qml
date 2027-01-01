@@ -105,7 +105,10 @@ Page {
             if (contentFullscreen) {
                 fullscreenCloseVisibleTimer.restart()
             } else if (!overlay.animator.opened) {
-                // Tap to reveal toolbar in standalone mode
+                // Tap to reveal toolbar, unless the manifest's app navigates on its own
+                if (!browserPage.browserControls) {
+                    return
+                }
                 overlay.animator.showChrome()
                 chromeAutoHideTimer.restart()
             } else {
@@ -190,7 +193,7 @@ Page {
         }
 
         onActiveChanged: {
-            if (active && webView.contentItem) {
+            if (active && webView.contentItem && (browserPage.browserControls || overlay.toolBar.outOfScope)) {
                 overlay.animator.showChrome()
             }
 
@@ -248,15 +251,26 @@ Page {
         }
     }
 
+    // display "standalone" or "fullscreen" in the web app's manifest
+    readonly property bool browserControls: !webView.contentItem || webView.contentItem.browserControls
+
     // Leaving the web app's scope shows where the page is
     Connections {
         target: overlay.toolBar
         onOutOfScopeChanged: {
             if (overlay.toolBar.outOfScope) {
                 overlay.animator.showChrome()
-            } else {
+            } else if (browserPage.browserControls) {
                 chromeAutoHideTimer.restart()
+            } else {
+                overlay.animator.showFullscreen()
             }
+        }
+    }
+
+    onBrowserControlsChanged: {
+        if (!browserControls && overlay.animator.opened && !overlay.toolBar.outOfScope) {
+            overlay.animator.showFullscreen()
         }
     }
 

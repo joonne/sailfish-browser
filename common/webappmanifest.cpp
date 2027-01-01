@@ -28,6 +28,20 @@ static QColor color(const QVariant &rrggbbaa)
     return parsed;
 }
 
+// Anything else falls back to the spec's default
+static WebAppManifest::Display display(const QVariant &value)
+{
+    const QString name = value.type() == QVariant::String ? value.toString() : QString();
+    if (name == QLatin1String("fullscreen")) {
+        return WebAppManifest::Display::Fullscreen;
+    } else if (name == QLatin1String("standalone")) {
+        return WebAppManifest::Display::Standalone;
+    } else if (name == QLatin1String("minimal-ui")) {
+        return WebAppManifest::Display::MinimalUi;
+    }
+    return WebAppManifest::Display::Browser;
+}
+
 // ImageObjectProcessor resolves src, keep only icons that have one
 static QList<WebAppManifest::Icon> icons(const QVariant &processedIcons)
 {
@@ -59,7 +73,8 @@ std::optional<WebAppManifest::Manifest> WebAppManifest::parse(const QVariantMap 
         QUrl(processed.value(QStringLiteral("scope")).toString()),
         color(processed.value(QStringLiteral("theme_color"))),
         color(processed.value(QStringLiteral("background_color"))),
-        icons(processed.value(QStringLiteral("icons")))
+        icons(processed.value(QStringLiteral("icons"))),
+        display(processed.value(QStringLiteral("display")))
     };
 }
 
@@ -116,12 +131,27 @@ bool WebAppManifest::inScope(const QUrl &scope, const QUrl &url)
             && url.path().startsWith(scope.path());
 }
 
+// Not a manifest of the page the web app happened to be on, a login for example
+static bool ownManifest(const std::optional<WebAppManifest::Manifest> &manifest, const QUrl &launchUrl)
+{
+    return manifest && WebAppManifest::inScope(manifest->scope, launchUrl);
+}
+
 QUrl WebAppManifest::webAppScope(const std::optional<Manifest> &manifest, const QUrl &launchUrl)
 {
-    // A manifest of the page the web app happened to be on, a login for example
-    if (manifest && inScope(manifest->scope, launchUrl)) {
+    if (ownManifest(manifest, launchUrl)) {
         return manifest->scope;
     }
     return launchUrl.resolved(QUrl(QStringLiteral("/")))
             .adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo);
+}
+
+bool WebAppManifest::browserControls(Display display)
+{
+    return display != Display::Standalone && display != Display::Fullscreen;
+}
+
+bool WebAppManifest::webAppBrowserControls(const std::optional<Manifest> &manifest, const QUrl &launchUrl)
+{
+    return !ownManifest(manifest, launchUrl) || browserControls(manifest->display);
 }

@@ -15,6 +15,10 @@ class tst_webappmanifest : public QObject
 private slots:
     void parsesNamesAndUrls();
     void parsesColorsWithAlphaLast();
+    void parsesDisplay_data();
+    void parsesDisplay();
+    void browserControls_data();
+    void browserControls();
     void parsesIcons();
     void skipsIconsWithoutAbsoluteSource();
     void launcherTitle_data();
@@ -25,6 +29,8 @@ private slots:
     void inScope();
     void webAppScope_data();
     void webAppScope();
+    void webAppBrowserControls_data();
+    void webAppBrowserControls();
     void rejectsWhatIsNotAProcessedManifest_data();
     void rejectsWhatIsNotAProcessedManifest();
 };
@@ -80,6 +86,52 @@ void tst_webappmanifest::parsesColorsWithAlphaLast()
     QVERIFY(manifest.has_value());
     QCOMPARE(manifest->themeColor, QColor(0x13, 0x13, 0x13, 0xff));
     QCOMPARE(manifest->backgroundColor, QColor(0x00, 0x00, 0xff, 0x80));
+}
+
+void tst_webappmanifest::parsesDisplay_data()
+{
+    QTest::addColumn<QByteArray>("display");
+    QTest::addColumn<int>("expected");
+
+    QTest::newRow("fullscreen") << QByteArray(R"("fullscreen")") << int(WebAppManifest::Display::Fullscreen);
+    QTest::newRow("standalone, Navidrome") << QByteArray(R"("standalone")") << int(WebAppManifest::Display::Standalone);
+    QTest::newRow("minimal-ui, YouTube Music") << QByteArray(R"("minimal-ui")") << int(WebAppManifest::Display::MinimalUi);
+    QTest::newRow("browser") << QByteArray(R"("browser")") << int(WebAppManifest::Display::Browser);
+    // The spec's default
+    QTest::newRow("unknown") << QByteArray(R"("window-controls-overlay")") << int(WebAppManifest::Display::Browser);
+    QTest::newRow("not a string") << QByteArray("42") << int(WebAppManifest::Display::Browser);
+}
+
+void tst_webappmanifest::parsesDisplay()
+{
+    QFETCH(QByteArray, display);
+    QFETCH(int, expected);
+
+    const std::optional<WebAppManifest::Manifest> manifest = WebAppManifest::parse(processed(
+            R"({"start_url": "https://music.home.joonne.dev/app/", "display": )" + display + "}"));
+
+    QVERIFY(manifest.has_value());
+    QCOMPARE(int(manifest->display), expected);
+}
+
+void tst_webappmanifest::browserControls_data()
+{
+    QTest::addColumn<int>("display");
+    QTest::addColumn<bool>("expected");
+
+    // The app provides its own navigation
+    QTest::newRow("fullscreen") << int(WebAppManifest::Display::Fullscreen) << false;
+    QTest::newRow("standalone") << int(WebAppManifest::Display::Standalone) << false;
+    QTest::newRow("minimal-ui") << int(WebAppManifest::Display::MinimalUi) << true;
+    QTest::newRow("browser") << int(WebAppManifest::Display::Browser) << true;
+}
+
+void tst_webappmanifest::browserControls()
+{
+    QFETCH(int, display);
+    QFETCH(bool, expected);
+
+    QCOMPARE(WebAppManifest::browserControls(WebAppManifest::Display(display)), expected);
 }
 
 void tst_webappmanifest::parsesIcons()
@@ -246,6 +298,39 @@ void tst_webappmanifest::webAppScope()
         manifest->scope = QUrl(manifestScope);
     }
     QCOMPARE(WebAppManifest::webAppScope(manifest, QUrl(launchUrl)), QUrl(expected));
+}
+
+void tst_webappmanifest::webAppBrowserControls_data()
+{
+    QTest::addColumn<bool>("hasManifest");
+    QTest::addColumn<QString>("manifestScope");
+    QTest::addColumn<int>("display");
+    QTest::addColumn<bool>("expected");
+
+    QTest::newRow("standalone web app") << true << "https://music.home.joonne.dev/app/"
+            << int(WebAppManifest::Display::Standalone) << false;
+    QTest::newRow("minimal-ui web app") << true << "https://music.home.joonne.dev/app/"
+            << int(WebAppManifest::Display::MinimalUi) << true;
+    QTest::newRow("no manifest") << false << "" << int(WebAppManifest::Display::Browser) << true;
+    QTest::newRow("another site's standalone manifest") << true << "https://accounts.google.com/"
+            << int(WebAppManifest::Display::Standalone) << true;
+}
+
+void tst_webappmanifest::webAppBrowserControls()
+{
+    QFETCH(bool, hasManifest);
+    QFETCH(QString, manifestScope);
+    QFETCH(int, display);
+    QFETCH(bool, expected);
+
+    std::optional<WebAppManifest::Manifest> manifest;
+    if (hasManifest) {
+        manifest = WebAppManifest::Manifest();
+        manifest->scope = QUrl(manifestScope);
+        manifest->display = WebAppManifest::Display(display);
+    }
+    QCOMPARE(WebAppManifest::webAppBrowserControls(manifest, QUrl(QStringLiteral("https://music.home.joonne.dev/app/"))),
+             expected);
 }
 
 void tst_webappmanifest::rejectsWhatIsNotAProcessedManifest_data()

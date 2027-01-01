@@ -651,6 +651,11 @@ bool DeclarativeWebPage::outOfScope() const
     return m_outOfScope;
 }
 
+bool DeclarativeWebPage::browserControls() const
+{
+    return m_browserControls;
+}
+
 void DeclarativeWebPage::returnToWebApp()
 {
     load(BrowserAppInfo::webAppUrl(), false);
@@ -670,10 +675,17 @@ void DeclarativeWebPage::requestWebAppScope()
 
 void DeclarativeWebPage::onWebAppScope(const QString &json)
 {
-    m_webAppScope = WebAppManifest::webAppScope(
-                WebAppManifest::parse(QJsonDocument::fromJson(json.toUtf8()).toVariant().toMap()),
-                QUrl(BrowserAppInfo::webAppUrl()));
+    const std::optional<WebAppManifest::Manifest> manifest = WebAppManifest::parse(
+                QJsonDocument::fromJson(json.toUtf8()).toVariant().toMap());
+    const QUrl launchUrl(BrowserAppInfo::webAppUrl());
+    m_webAppScope = WebAppManifest::webAppScope(manifest, launchUrl);
     updateOutOfScope();
+
+    const bool browserControls = WebAppManifest::webAppBrowserControls(manifest, launchUrl);
+    if (m_browserControls != browserControls) {
+        m_browserControls = browserControls;
+        emit browserControlsChanged();
+    }
 }
 
 void DeclarativeWebPage::updateOutOfScope()

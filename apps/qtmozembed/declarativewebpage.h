@@ -32,6 +32,8 @@ class DeclarativeWebPage : public QMozOpenGLWebPage
     Q_PROPERTY(int tabId READ tabId NOTIFY tabIdChanged FINAL)
     // In a web app, whether the page is outside the web app's scope
     Q_PROPERTY(bool outOfScope READ outOfScope NOTIFY outOfScopeChanged FINAL)
+    // In a web app, whether its manifest leaves navigation inside the scope to the browser
+    Q_PROPERTY(bool browserControls READ browserControls NOTIFY browserControlsChanged FINAL)
     Q_PROPERTY(bool fullscreen READ fullscreen NOTIFY fullscreenChanged FINAL)
     Q_PROPERTY(bool forcedChrome READ forcedChrome NOTIFY forcedChromeChanged FINAL)
     Q_PROPERTY(QVariant resurrectedContentRect READ resurrectedContentRect WRITE setResurrectedContentRect NOTIFY resurrectedContentRectChanged)
@@ -85,6 +87,7 @@ public:
     bool fullscreen() const;
     bool forcedChrome() const;
     bool outOfScope() const;
+    bool browserControls() const;
 
     Q_INVOKABLE void loadTab(const QString &newUrl, bool force, bool fromExternal);
     Q_INVOKABLE void grabToFile(const QSize& size);
@@ -102,6 +105,7 @@ signals:
     void fullscreenChanged();
     void forcedChromeChanged();
     void outOfScopeChanged();
+    void browserControlsChanged();
     void resurrectedContentRectChanged();
     void fileGrabWritten(const QString &fileName);
     void thumbnailResult(const QString &data);
@@ -178,6 +182,7 @@ private:
     QUrl m_webAppScope;
     bool m_webAppScopeRequested = false;
     bool m_outOfScope = false;
+    bool m_browserControls = true;
 };
 
 QDebug operator<<(QDebug, const DeclarativeWebPage *);
