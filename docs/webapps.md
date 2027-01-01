@@ -63,7 +63,7 @@ package manager doesn't switch vendors outside a distribution upgrade.
 ### Back to the stock browser
 
 ```
-devel-su zypper install --allow-vendor-change sailfish-browser
+devel-su pkcon install sailfish-browser
 ```
 
 Then restart the launch service or reboot, as above. To remove your web apps as well, see
